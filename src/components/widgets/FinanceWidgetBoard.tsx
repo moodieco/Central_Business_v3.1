@@ -305,7 +305,8 @@ export function FinanceWidgetBoard({
   data: FinanceWidgetBoardData;
   initialLayout?: WidgetInstance[] | null;
 }) {
-  const { formatCurrency, t } = usePreferences();
+  const { formatCurrency, language, t, tx } = usePreferences();
+  const locale = language === "en" ? "en-US" : "id-ID";
   const revSeries = data.trendEntries.map((t) => t.inAmt);
   const expSeries = data.trendEntries.map((t) => t.outAmt);
   const profitSeries = data.trendEntries.map((t) => t.inAmt - t.outAmt);
@@ -530,17 +531,20 @@ export function FinanceWidgetBoard({
                 {preset === "large" && (
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
                     <div className="rounded-xl bg-muted/50 px-3 py-1.5">
-                      <span className="text-muted-foreground block">Batch Aktif</span>
-                      <span className="font-semibold tabular-nums">{data.activeBatches} batch</span>
+                      <span className="text-muted-foreground block">{tx("Batch Aktif", "Active Batches")}</span>
+                      <span className="font-semibold tabular-nums">{data.activeBatches} {tx("batch", "batches")}</span>
                     </div>
                     <div className="rounded-xl bg-muted/50 px-3 py-1.5">
-                      <span className="text-muted-foreground block">Avg Unit Cost</span>
+                      <span className="text-muted-foreground block">{tx("Rata-rata HPP/Unit", "Avg Unit Cost")}</span>
                       <span className="font-semibold tabular-nums">{formatIDR(avgUnitCost)}</span>
                     </div>
                   </div>
                 )}
                 <p className="text-[11px] text-muted-foreground">
-                  {data.inventoryUnits.toLocaleString("id-ID")} unit stok aktif (FIFO)
+                  {tx(
+                    `${data.inventoryUnits.toLocaleString(locale)} unit stok aktif (FIFO)`,
+                    `${data.inventoryUnits.toLocaleString(locale)} active stock units (FIFO)`
+                  )}
                 </p>
               </div>
             );
@@ -550,20 +554,20 @@ export function FinanceWidgetBoard({
             return (
               <div className="flex flex-col justify-between h-full gap-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="font-medium">Payroll Summary</span>
+                  <span className="font-medium">{tx("Ringkasan Payroll", "Payroll Summary")}</span>
                   <span className="h-8 w-8 rounded-xl bg-bento-mint text-emerald-900 dark:text-emerald-200 flex items-center justify-center">
                     <Users className="h-4 w-4" />
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="rounded-xl bg-muted/40 px-3 py-2">
-                    <span className="text-[11px] text-muted-foreground block">Sudah Dibayar</span>
+                    <span className="text-[11px] text-muted-foreground block">{tx("Sudah Dibayar", "Paid")}</span>
                     <span className="text-sm font-bold text-success tabular-nums">
                       {formatIDR(data.payrollPaid)}
                     </span>
                   </div>
                   <div className="rounded-xl bg-muted/40 px-3 py-2">
-                    <span className="text-[11px] text-muted-foreground block">Belum Dibayar</span>
+                    <span className="text-[11px] text-muted-foreground block">{tx("Belum Dibayar", "Unpaid")}</span>
                     <span className="text-sm font-bold text-warning tabular-nums">
                       {formatIDR(data.payrollUnpaid)}
                     </span>
@@ -578,16 +582,16 @@ export function FinanceWidgetBoard({
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-semibold text-foreground">
-                      Cash Flow Trend (6 Bulan)
+                      {tx("Tren Arus Kas (6 Bulan)", "Cash Flow Trend (6 Months)")}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">Arus kas masuk vs keluar</p>
+                    <p className="text-[11px] text-muted-foreground">{tx("Arus kas masuk vs keluar", "Cash inflows vs outflows")}</p>
                   </div>
                   <div className="flex items-center gap-2 text-[10px]">
                     <span className="inline-flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-primary" /> Masuk
+                      <span className="h-2 w-2 rounded-full bg-primary" /> {tx("Masuk", "In")}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-destructive" /> Keluar
+                      <span className="h-2 w-2 rounded-full bg-destructive" /> {tx("Keluar", "Out")}
                     </span>
                   </div>
                 </div>
@@ -597,8 +601,8 @@ export function FinanceWidgetBoard({
                     value: t.inAmt,
                     secondaryValue: t.outAmt,
                   }))}
-                  primaryLabel="Masuk"
-                  secondaryLabel="Keluar"
+                  primaryLabel={tx("Masuk", "In")}
+                  secondaryLabel={tx("Keluar", "Out")}
                   secondaryColor="hsl(var(--destructive) / 0.7)"
                   formatValue={(v) => formatIDR(v)}
                   heightClass={preset === "medium" ? "h-28" : "h-36"}
@@ -673,23 +677,23 @@ export function FinanceWidgetBoard({
             return (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">Recent Transactions</p>
+                  <p className="text-xs font-semibold text-foreground">{tx("Transaksi Terbaru", "Recent Transactions")}</p>
                   <Link href="/finance/transactions" className="text-[11px] font-medium text-primary hover:underline">
-                    Semua Transaksi
+                    {tx("Semua Transaksi", "All Transactions")}
                   </Link>
                 </div>
                 <div className="space-y-2">
-                  {data.recentTransactions.slice(0, preset === "medium" ? 4 : 6).map((tx) => {
-                    const isIncome = tx.type === "income" || tx.type === "customer_receipt";
+                  {data.recentTransactions.slice(0, preset === "medium" ? 4 : 6).map((txn) => {
+                    const isIncome = txn.type === "income" || txn.type === "customer_receipt";
                     return (
                       <div
-                        key={tx.id}
+                        key={txn.id}
                         className="flex items-center justify-between gap-2 text-xs rounded-xl bg-muted/40 px-3 py-2"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium truncate">{tx.description}</p>
+                          <p className="font-medium truncate">{txn.description}</p>
                           <p className="text-[10px] text-muted-foreground">
-                            {tx.type} · {formatDate(tx.date)}
+                            {txn.type} · {formatDate(txn.date)}
                           </p>
                         </div>
                         <span
@@ -698,14 +702,14 @@ export function FinanceWidgetBoard({
                           }`}
                         >
                           {isIncome ? "+" : "-"}
-                          {formatIDR(tx.amount)}
+                          {formatIDR(txn.amount)}
                         </span>
                       </div>
                     );
                   })}
                   {data.recentTransactions.length === 0 && (
                     <p className="text-xs text-muted-foreground py-4 text-center">
-                      Belum ada transaksi terverifikasi.
+                      {tx("Belum ada transaksi terverifikasi.", "No verified transactions yet.")}
                     </p>
                   )}
                 </div>

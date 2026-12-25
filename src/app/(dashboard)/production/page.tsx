@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { createAdminClient } from "@/lib/db/server";
 import { requireAppAccess } from "@/lib/core/context";
 import { PageHeader } from "@/components/kit/page-header";
-import { DateInputDDMMYY } from "@/components/kit/confirm-dialog";
-import { buttonVariants } from "@/components/ui/button";
+import {
+  ProductionDashboardFilter,
+  ProductionDashboardHeaderActions,
+} from "@/components/production/ProductionDashboardFilter";
 import {
   ProductionWidgetBoard,
   type ProductionWidgetBoardData,
@@ -230,57 +231,15 @@ export default async function ProductionDashboardPage({
       <PageHeader
         title="Production Dashboard"
         description="Pusat kendali pembelian kain, stok bahan baku, vendor penjahit, tracking produksi, dan penerimaan Warehouse."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link href="/production/orders" className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Production Orders
-            </Link>
-            <Link href="/production/orders" className={buttonVariants({ size: "sm" })}>
-              Kelola PO &amp; Surat Jalan
-            </Link>
-          </div>
-        }
+        actions={<ProductionDashboardHeaderActions />}
       />
 
-      <form method="GET" className="glass-card grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-3 p-4 rounded-[22px]">
-        <div className="min-w-0 sm:w-40">
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Dari Tanggal</label>
-          <DateInputDDMMYY
-            name="start"
-            defaultValue={start ?? ""}
-            className="w-full h-10"
-          />
-        </div>
-        <div className="min-w-0 sm:w-40">
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Sampai Tanggal</label>
-          <DateInputDDMMYY
-            name="end"
-            defaultValue={end ?? ""}
-            className="w-full h-10"
-          />
-        </div>
-        <div className="col-span-2 sm:w-52 min-w-0">
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Vendor</label>
-          <select
-            name="vendor_id"
-            defaultValue={vendor_id ?? ""}
-            className="w-full h-10 rounded-xl px-3 text-sm"
-          >
-            <option value="">Semua Vendor</option>
-            {(vendorsRes.data ?? []).map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="submit"
-          className={`${buttonVariants({ variant: "secondary", size: "default" })} col-span-2 sm:col-span-1 h-10`}
-        >
-          Filter
-        </button>
-      </form>
+      <ProductionDashboardFilter
+        start={start ?? ""}
+        end={end ?? ""}
+        vendorId={vendor_id ?? ""}
+        vendors={(vendorsRes.data ?? []).map((v) => ({ id: v.id, name: v.name }))}
+      />
 
       <ProductionWidgetBoard
         data={boardData}

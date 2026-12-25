@@ -6,6 +6,7 @@ import { BentoBarChart } from "@/components/widgets/BentoCharts";
 import { AnimatedCountUp } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { formatIDR } from "@/lib/core/format";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 import {
   CHART_SIZE_PRESETS,
   KPI_SIZE_PRESETS,
@@ -142,6 +143,8 @@ export function PayrollWidgetBoard({
   data: PayrollWidgetBoardData;
   initialLayout?: WidgetInstance[] | null;
 }) {
+  const { language, tx } = usePreferences();
+  const locale = language === "en" ? "en-US" : "id-ID";
   return (
     <DashboardWidgetBuilder
       appKey="payroll"
@@ -158,17 +161,17 @@ export function PayrollWidgetBoard({
             return (
               <div className="flex flex-col justify-between h-full gap-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  {preset !== "small" && <span className="font-medium">Karyawan Aktif</span>}
+                  {preset !== "small" && <span className="font-medium">{tx("Karyawan Aktif", "Active Employees")}</span>}
                   <span className="h-8 w-8 rounded-xl bg-sky-100 text-sky-900 flex items-center justify-center">
                     <Users className="h-4 w-4" />
                   </span>
                 </div>
                 <p className="text-2xl sm:text-3xl font-bold tabular-nums">
-                  <AnimatedCountUp value={data.activeEmployeesCount} formatter={(n) => n.toLocaleString("id-ID")} />
+                  <AnimatedCountUp value={data.activeEmployeesCount} formatter={(n) => n.toLocaleString(locale)} />
                 </p>
                 {preset !== "small" && (
                   <p className="text-[11px] text-muted-foreground">
-                    Sumber tunggal: Employee Master Central Control
+                    {tx("Sumber tunggal: Employee Master Central Control", "Single source: Central Control Employee Master")}
                   </p>
                 )}
               </div>
@@ -178,17 +181,20 @@ export function PayrollWidgetBoard({
             return (
               <div className="flex flex-col justify-between h-full gap-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  {preset !== "small" && <span className="font-medium">Sesi Kerja</span>}
+                  {preset !== "small" && <span className="font-medium">{tx("Sesi Kerja", "Work Sessions")}</span>}
                   <span className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-900 flex items-center justify-center">
                     <CalendarClock className="h-4 w-4" />
                   </span>
                 </div>
                 <p className="text-2xl sm:text-3xl font-bold tabular-nums">
-                  <AnimatedCountUp value={data.sessionsCount} formatter={(n) => n.toLocaleString("id-ID")} />
+                  <AnimatedCountUp value={data.sessionsCount} formatter={(n) => n.toLocaleString(locale)} />
                 </p>
                 {preset !== "small" && (
                   <p className="text-[11px] text-muted-foreground">
-                    Periode berjalan ({data.periods.length} periode tersimpan)
+                    {tx(
+                      `Periode berjalan (${data.periods.length} periode tersimpan)`,
+                      `Current period (${data.periods.length} saved periods)`
+                    )}
                   </p>
                 )}
               </div>
@@ -198,17 +204,20 @@ export function PayrollWidgetBoard({
             return (
               <div className="flex flex-col justify-between h-full gap-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  {preset !== "small" && <span className="font-medium">Total Overtime</span>}
+                  {preset !== "small" && <span className="font-medium">{tx("Total Lembur", "Total Overtime")}</span>}
                   <span className="h-8 w-8 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center">
                     <Clock className="h-4 w-4" />
                   </span>
                 </div>
                 <p className="text-2xl sm:text-3xl font-bold tabular-nums">
-                  {data.totalOvertimeMinutes.toLocaleString("id-ID")} mnt
+                  {data.totalOvertimeMinutes.toLocaleString(locale)} {tx("mnt", "min")}
                 </p>
                 {preset !== "small" && (
                   <p className="text-[11px] text-muted-foreground">
-                    ~{(data.totalOvertimeMinutes / 60).toFixed(1)} jam terakumulasi
+                    {tx(
+                      `~${(data.totalOvertimeMinutes / 60).toFixed(1)} jam terakumulasi`,
+                      `~${(data.totalOvertimeMinutes / 60).toFixed(1)} hrs accumulated`
+                    )}
                   </p>
                 )}
               </div>
@@ -218,7 +227,7 @@ export function PayrollWidgetBoard({
             return (
               <div className="flex flex-col justify-between h-full gap-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  {preset !== "small" && <span className="font-medium">Total Net Payroll</span>}
+                  {preset !== "small" && <span className="font-medium">{tx("Total Gaji Bersih", "Total Net Payroll")}</span>}
                   <span className="h-8 w-8 rounded-xl bg-violet-100 text-violet-900 flex items-center justify-center">
                     <Wallet className="h-4 w-4" />
                   </span>
@@ -228,7 +237,7 @@ export function PayrollWidgetBoard({
                 </p>
                 {preset !== "small" && (
                   <p className="text-[11px] text-muted-foreground">
-                    Sudah dibayar: {formatIDR(data.totalPaidAllPeriods)}
+                    {tx(`Sudah dibayar: ${formatIDR(data.totalPaidAllPeriods)}`, `Paid: ${formatIDR(data.totalPaidAllPeriods)}`)}
                   </p>
                 )}
               </div>
@@ -240,13 +249,13 @@ export function PayrollWidgetBoard({
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold flex items-center gap-1.5">
                     <DollarSign className="h-4 w-4 text-emerald-600" />
-                    Net Pay per Karyawan
+                    {tx("Gaji Bersih per Karyawan", "Net Pay per Employee")}
                   </span>
                   <Badge variant="outline">Top {limit}</Badge>
                 </div>
                 {data.netPayByEmployee.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-8 text-center">
-                    Belum ada kalkulasi payroll periode terbaru.
+                    {tx("Belum ada kalkulasi payroll periode terbaru.", "No payroll calculation for the latest period yet.")}
                   </p>
                 ) : (
                   <BentoBarChart
@@ -266,13 +275,13 @@ export function PayrollWidgetBoard({
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold flex items-center gap-1.5">
                     <Award className="h-4 w-4 text-amber-600" />
-                    Performa Sesi Tertinggi
+                    {tx("Performa Sesi Tertinggi", "Top Session Performers")}
                   </span>
-                  <Badge variant="outline">Actual</Badge>
+                  <Badge variant="outline">{tx("Aktual", "Actual")}</Badge>
                 </div>
                 {data.topPerformers.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-8 text-center">
-                    Belum ada data sesi kerja karyawan.
+                    {tx("Belum ada data sesi kerja karyawan.", "No employee work session data yet.")}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -280,10 +289,10 @@ export function PayrollWidgetBoard({
                       <div key={p.name} className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/30">
                         <span className="font-medium">
                           {idx + 1}. {p.name}{" "}
-                          <span className="text-muted-foreground">({p.sessions} sesi)</span>
+                          <span className="text-muted-foreground">({tx(`${p.sessions} sesi`, `${p.sessions} sessions`)})</span>
                         </span>
                         <span className="font-bold tabular-nums">
-                          {p.unitsSold.toLocaleString("id-ID")} unit
+                          {p.unitsSold.toLocaleString(locale)} {tx("unit", "units")}
                         </span>
                       </div>
                     ))}

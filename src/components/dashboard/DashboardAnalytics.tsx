@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   BarChart3,
   Calendar,
-  Filter,
   RotateCcw,
   SlidersHorizontal,
   TrendingDown,
@@ -27,6 +26,7 @@ import { BentoSegmentedBar } from "@/components/widgets/BentoCharts";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { DateInputDDMMYY } from "@/components/kit/confirm-dialog";
 import { GlassSelect } from "@/components/kit/glass-select";
+import { CollapsibleFilterPanel } from "@/components/kit/collapsible-filter";
 
 type Granularity = "daily" | "weekly" | "monthly";
 
@@ -133,7 +133,7 @@ export function DashboardAnalytics() {
   const [loading, setLoading] = useState(true);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const reduced = useSafeReducedMotion();
-  const { formatNumber } = usePreferences();
+  const { formatNumber, tx } = usePreferences();
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
@@ -229,22 +229,21 @@ export function DashboardAnalytics() {
       ? Math.max(0, 100 - readyPct - lowPct)
       : 0;
 
+  const activeFilterCount =
+    (movementType !== "ALL" ? 1 : 0) +
+    (category ? 1 : 0) +
+    (selectedSkus.length > 0 ? 1 : 0) +
+    (startDate !== defaultStart || endDate !== defaultEnd ? 1 : 0);
+
   return (
     <div className="space-y-5">
-      {/* Filter Bar */}
-      <div className="bg-card rounded-[20px] border border-border/80 shadow-surface p-5 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="h-7 w-7 rounded-xl bg-bento-yellow text-zinc-900 dark:text-amber-200 flex items-center justify-center">
-              <Filter className="h-3.5 w-3.5" />
-            </span>
-            <h2 className="text-sm font-semibold text-foreground">
-              Filter Analitik &amp; Grafik
-            </h2>
-          </div>
-
-          {/* Granularity: Daily / Weekly / Monthly + Edit Widgets */}
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Collapsible Filter Toolbar */}
+      <CollapsibleFilterPanel
+        activeCount={activeFilterCount}
+        label={tx("Filter Analitik", "Analytics Filters")}
+        onClearAll={activeFilterCount > 0 ? handleReset : undefined}
+        headerRight={
+          <>
             <button
               type="button"
               onClick={() =>
@@ -252,151 +251,151 @@ export function DashboardAnalytics() {
                   new CustomEvent("cbos-open-widget-editor", { detail: { appKey: "warehouse" } })
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground transition-colors"
+              className="neu-btn inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold text-foreground"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Edit Widgets
+              {tx("Edit Widget", "Edit Widgets")}
             </button>
-            <div className="flex items-center gap-1 bg-muted/80 p-1 rounded-xl border border-border/60">
-            {(
-              [
-                { key: "daily", label: "Daily" },
-                { key: "weekly", label: "Weekly" },
-                { key: "monthly", label: "Monthly" },
-              ] as const
-            ).map((g) => (
-              <button
-                key={g.key}
-                type="button"
-                onClick={() => setGranularity(g.key)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  granularity === g.key
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {g.label}
-              </button>
-            ))}
+            <div className="neu-inset flex items-center gap-1 p-1 rounded-xl">
+              {(
+                [
+                  { key: "daily", label: tx("Harian", "Daily") },
+                  { key: "weekly", label: tx("Mingguan", "Weekly") },
+                  { key: "monthly", label: tx("Bulanan", "Monthly") },
+                ] as const
+              ).map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  onClick={() => setGranularity(g.key)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                    granularity === g.key
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          </>
+        }
+      >
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div>
+              <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                {tx("Dari Tanggal", "Start Date")}
+              </label>
+              <DateInputDDMMYY
+                value={startDate}
+                onChange={(v) => setStartDate(v && v <= endDate ? v : endDate)}
+                className="w-full h-10 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                {tx("Sampai Tanggal", "End Date")}
+              </label>
+              <DateInputDDMMYY
+                value={endDate}
+                onChange={(v) => setEndDate(v && v >= startDate ? v : startDate)}
+                className="w-full h-10 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                {tx("Tipe Pergerakan", "Movement Type")}
+              </label>
+              <GlassSelect
+                value={movementType}
+                onChange={setMovementType}
+                ariaLabel={tx("Tipe Pergerakan", "Movement Type")}
+                className="h-10 text-xs"
+                options={[
+                  { value: "ALL", label: tx("Semua Tipe", "All Types") },
+                  { value: "IN", label: tx("Barang Masuk (IN)", "Stock In (IN)") },
+                  { value: "OUT", label: tx("Barang Keluar (OUT)", "Stock Out (OUT)") },
+                  { value: "ADJUSTMENT", label: tx("Penyesuaian", "Adjustment") },
+                  { value: "FINISHING_IN", label: "Finishing In" },
+                  { value: "FINISHING_OUT", label: "Finishing Out" },
+                ]}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                {tx("Kategori Produk", "Product Category")}
+              </label>
+              <GlassSelect
+                value={category}
+                onChange={setCategory}
+                ariaLabel={tx("Kategori Produk", "Product Category")}
+                className="h-10 text-xs"
+                options={[
+                  { value: "", label: tx("Semua Kategori", "All Categories") },
+                  ...(data?.categories ?? []).map((cat) => ({
+                    value: cat,
+                    label: cat,
+                  })),
+                ]}
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-2">
+              <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                {tx("Filter SKU / Produk (Multi-select)", "SKU / Product Filter (Multi-select)")}
+              </label>
+              <SearchableProductFilter
+                options={data?.filterOptions ?? []}
+                selected={selectedSkus}
+                onChange={setSelectedSkus}
+                placeholder={tx("Ketik nama produk, kode, atau SKU...", "Type product name, code, or SKU...")}
+              />
             </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-              Dari Tanggal
-            </label>
-            <DateInputDDMMYY
-              value={startDate}
-              onChange={(v) => setStartDate(v && v <= endDate ? v : endDate)}
-              className="w-full h-10 text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-              Sampai Tanggal
-            </label>
-            <DateInputDDMMYY
-              value={endDate}
-              onChange={(v) => setEndDate(v && v >= startDate ? v : startDate)}
-              className="w-full h-10 text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-              Tipe Pergerakan
-            </label>
-            <GlassSelect
-              value={movementType}
-              onChange={setMovementType}
-              ariaLabel="Tipe Pergerakan"
-              className="h-10 text-xs"
-              options={[
-                { value: "ALL", label: "Semua Tipe" },
-                { value: "IN", label: "Stock In (IN)" },
-                { value: "OUT", label: "Stock Out (OUT)" },
-                { value: "ADJUSTMENT", label: "Adjustment" },
-                { value: "FINISHING_IN", label: "Finishing In" },
-                { value: "FINISHING_OUT", label: "Finishing Out" },
-              ]}
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-              Kategori Produk
-            </label>
-            <GlassSelect
-              value={category}
-              onChange={setCategory}
-              ariaLabel="Kategori Produk"
-              className="h-10 text-xs"
-              options={[
-                { value: "", label: "Semua Kategori" },
-                ...(data?.categories ?? []).map((cat) => ({
-                  value: cat,
-                  label: cat,
-                })),
-              ]}
-            />
-          </div>
-
-          <div className="sm:col-span-2 lg:col-span-2">
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">
-              Filter SKU / Produk (Multi-select)
-            </label>
-            <SearchableProductFilter
-              options={data?.filterOptions ?? []}
-              selected={selectedSkus}
-              onChange={setSelectedSkus}
-              placeholder="Ketik nama produk, kode, atau SKU..."
-            />
-          </div>
-
-          <div className="flex items-end gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground mr-1">
+                <Calendar className="h-3 w-3" />
+                {tx("Preset:", "Presets:")}
+              </span>
+              {[
+                { label: tx("7 Hari", "7 Days"), val: 7 as const },
+                { label: tx("30 Hari", "30 Days"), val: 30 as const },
+                { label: tx("90 Hari", "90 Days"), val: 90 as const },
+                { label: tx("Bulan Ini", "This Month"), val: "month" as const },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => applyPreset(p.val)}
+                  className="neu-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-foreground"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={handleReset}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="neu-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-foreground"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset
+              {tx("Reset", "Reset")}
             </button>
           </div>
         </div>
-
-        {/* Quick Date Presets */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 mr-1">
-            <Calendar className="h-3 w-3" />
-            Preset:
-          </span>
-          {[
-            { label: "7 Hari", val: 7 as const },
-            { label: "30 Hari", val: 30 as const },
-            { label: "90 Hari", val: 90 as const },
-            { label: "Bulan Ini", val: "month" as const },
-          ].map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => applyPreset(p.val)}
-              className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      </CollapsibleFilterPanel>
 
       {/* Period Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="bg-card rounded-[20px] border border-border/80 shadow-surface p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-medium">Stock In (Periode)</span>
+            <span className="font-medium">{tx("Barang Masuk (Periode)", "Stock In (Period)")}</span>
             <span className="h-8 w-8 rounded-xl bg-bento-mint text-emerald-900 dark:text-emerald-200 flex items-center justify-center">
               <ArrowDownLeft className="h-4 w-4" />
             </span>
@@ -409,7 +408,7 @@ export function DashboardAnalytics() {
 
         <div className="bg-card rounded-[20px] border border-border/80 shadow-surface p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-medium">Stock Out (Periode)</span>
+            <span className="font-medium">{tx("Stock Out (Periode)", "Stock Out (Period)")}</span>
             <span className="h-8 w-8 rounded-xl bg-bento-yellow text-zinc-900 dark:text-amber-200 flex items-center justify-center">
               <ArrowUpRight className="h-4 w-4" />
             </span>
@@ -422,7 +421,7 @@ export function DashboardAnalytics() {
 
         <div className="bg-card rounded-[20px] border border-border/80 shadow-surface p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-medium">Net Flow</span>
+            <span className="font-medium">{tx("Arus Bersih", "Net Flow")}</span>
             <span className="h-8 w-8 rounded-xl bg-bento-blue text-sky-900 dark:text-sky-200 flex items-center justify-center">
               <TrendingUp className="h-4 w-4" />
             </span>
@@ -436,7 +435,7 @@ export function DashboardAnalytics() {
 
         <div className="bg-card rounded-[20px] border border-border/80 shadow-surface p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-medium">Total Transaksi</span>
+            <span className="font-medium">{tx("Total Transaksi", "Total Transactions")}</span>
             <span className="h-8 w-8 rounded-xl bg-muted text-muted-foreground flex items-center justify-center">
               <Activity className="h-4 w-4" />
             </span>
@@ -455,7 +454,10 @@ export function DashboardAnalytics() {
             <div className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-semibold text-foreground">
-                Grafik Pergerakan Stok ({granularity === "daily" ? "Harian" : granularity === "weekly" ? "Mingguan" : "Bulanan"})
+                {tx(
+                  `Grafik Pergerakan Stok (${granularity === "daily" ? "Harian" : granularity === "weekly" ? "Mingguan" : "Bulanan"})`,
+                  `Stock Movement Chart (${granularity === "daily" ? "Daily" : granularity === "weekly" ? "Weekly" : "Monthly"})`
+                )}
               </h3>
             </div>
             <div className="flex items-center gap-3 text-xs">
@@ -472,11 +474,11 @@ export function DashboardAnalytics() {
 
           {loading ? (
             <div className="h-64 flex items-center justify-center text-xs text-muted-foreground">
-              Memuat grafik...
+              {tx("Memuat grafik...", "Loading chart...")}
             </div>
           ) : visibleSeries.length === 0 ? (
             <div className="h-64 flex items-center justify-center text-xs text-muted-foreground">
-              Tidak ada data pergerakan pada periode ini.
+              {tx("Tidak ada data pergerakan pada periode ini.", "No movement data in this period.")}
             </div>
           ) : (
             <div className="relative h-64 flex flex-col justify-end">
@@ -581,13 +583,16 @@ export function DashboardAnalytics() {
           {/* Stock Health Composition */}
           <div className="bg-card rounded-[20px] border border-border/80 shadow-surface p-5 space-y-3">
             <h3 className="text-sm font-semibold text-foreground">
-              Komposisi Status Stok ({health.totalActiveSkus} SKU)
+              {tx(
+                `Komposisi Status Stok (${health.totalActiveSkus} SKU)`,
+                `Stock Status Mix (${health.totalActiveSkus} SKUs)`
+              )}
             </h3>
             <BentoSegmentedBar
               segments={[
-                { label: "Ready", value: health.ready, colorClass: "bg-success" },
-                { label: "Low", value: health.low, colorClass: "bg-warning" },
-                { label: "Habis", value: health.out, colorClass: "bg-destructive" },
+                { label: tx("Ready", "Ready"), value: health.ready, colorClass: "bg-success" },
+                { label: tx("Low", "Low"), value: health.low, colorClass: "bg-warning" },
+                { label: tx("Habis", "Out"), value: health.out, colorClass: "bg-destructive" },
               ]}
             />
           </div>
@@ -595,11 +600,11 @@ export function DashboardAnalytics() {
           {/* Top Active SKUs */}
           <div className="bg-card rounded-[20px] border border-border/80 shadow-surface p-5 space-y-3">
             <h3 className="text-sm font-semibold text-foreground">
-              Top SKU Paling Aktif
+              {tx("Top SKU Paling Aktif", "Top Active SKUs")}
             </h3>
             {!data || data.topSkus.length === 0 ? (
               <p className="text-xs text-slate-400 py-4 text-center">
-                Belum ada pergerakan SKU pada filter ini.
+                {tx("Belum ada pergerakan SKU pada filter ini.", "No SKU movement for this filter.")}
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -686,10 +691,16 @@ export function DashboardAnalytics() {
               <div>
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <TrendingUp className="h-4 w-4 text-primary" />
-                  Warehouse Outbound Volume Analytics (Total vs Produk)
+                  {tx(
+                    "Analitik Volume Outbound Gudang (Total vs Produk)",
+                    "Warehouse Outbound Volume Analytics (Total vs Products)"
+                  )}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Bandingkan total volume outbound gudang (area latar) dengan tren masing-masing produk (pcs/units).
+                  {tx(
+                    "Bandingkan total volume outbound gudang (area latar) dengan tren masing-masing produk (pcs/units).",
+                    "Compare total warehouse outbound volume (background area) with individual product trends (pcs/units)."
+                  )}
                 </p>
               </div>
               <div className="w-full lg:w-80">
@@ -702,14 +713,14 @@ export function DashboardAnalytics() {
                   }))}
                   selected={selectedOutboundProducts}
                   onChange={setSelectedOutboundProducts}
-                  placeholder="Pilih produk untuk dibandingkan..."
+                  placeholder={tx("Pilih produk untuk dibandingkan...", "Select products to compare...")}
                 />
               </div>
             </div>
 
             {obSeries.length === 0 ? (
               <p className="text-xs text-muted-foreground py-8 text-center">
-                Belum ada data outbound pada periode ini.
+                {tx("Belum ada data outbound pada periode ini.", "No outbound data in this period.")}
               </p>
             ) : (
               <>
@@ -717,7 +728,7 @@ export function DashboardAnalytics() {
                 {outboundHoverIdx !== null && obSeries[outboundHoverIdx] && (
                   <div className="rounded-lg bg-slate-900 dark:bg-slate-800 text-white px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 tabular-nums">
                     <span className="font-semibold">
-                      Tanggal: {obSeries[outboundHoverIdx].label}
+                      {tx("Tanggal:", "Date:")} {obSeries[outboundHoverIdx].label}
                     </span>
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="text-sky-300 font-medium">

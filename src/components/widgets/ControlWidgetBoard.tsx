@@ -209,7 +209,7 @@ export function ControlWidgetBoard({
   data: ControlWidgetBoardData;
   initialLayout?: WidgetInstance[] | null;
 }) {
-  const { formatNumber, t } = usePreferences();
+  const { formatNumber, t, tx } = usePreferences();
   return (
     <DashboardWidgetBuilder
       appKey="control"
@@ -236,14 +236,14 @@ export function ControlWidgetBoard({
                 {preset === "large" && (
                   <BentoSegmentedBar
                     segments={[
-                      { label: "Aktif", value: data.activeUsers, colorClass: "bg-success" },
-                      { label: "Nonaktif", value: data.inactiveUsers, colorClass: "bg-muted-foreground/40" },
+                      { label: tx("Aktif", "Active"), value: data.activeUsers, colorClass: "bg-success" },
+                      { label: tx("Nonaktif", "Inactive"), value: data.inactiveUsers, colorClass: "bg-muted-foreground/40" },
                     ]}
                   />
                 )}
                 {preset !== "small" && (
                   <Link href="/control/users" className="text-[11px] font-medium text-primary hover:underline">
-                    Kelola Pengguna
+                    {tx("Kelola Pengguna", "Manage Users")}
                   </Link>
                 )}
               </div>
@@ -272,8 +272,11 @@ export function ControlWidgetBoard({
                 )}
                 <p className="text-[11px] text-muted-foreground">
                   {preset === "small"
-                    ? "Aktif"
-                    : `${data.totalUsers > 0 ? Math.round((data.activeUsers / data.totalUsers) * 100) : 0}% dari total akun`}
+                    ? tx("Aktif", "Active")
+                    : tx(
+                        `${data.totalUsers > 0 ? Math.round((data.activeUsers / data.totalUsers) * 100) : 0}% dari total akun`,
+                        `${data.totalUsers > 0 ? Math.round((data.activeUsers / data.totalUsers) * 100) : 0}% of total accounts`
+                      )}
                 </p>
               </div>
             );
@@ -290,7 +293,7 @@ export function ControlWidgetBoard({
                 <p className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums">
                   {data.inactiveUsers}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Akun nonaktif</p>
+                <p className="text-[11px] text-muted-foreground">{tx("Akun nonaktif", "Inactive accounts")}</p>
               </div>
             );
 
@@ -298,7 +301,7 @@ export function ControlWidgetBoard({
             return (
               <div className="flex flex-col justify-between h-full gap-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  {preset !== "small" && <span className="font-medium">New Users (30h)</span>}
+                  {preset !== "small" && <span className="font-medium">{tx("Pengguna Baru (30h)", "New Users (30d)")}</span>}
                   <span className="h-8 w-8 rounded-xl bg-bento-violet text-violet-900 dark:text-violet-200 flex items-center justify-center">
                     <UserPlus className="h-4 w-4" />
                   </span>
@@ -306,7 +309,7 @@ export function ControlWidgetBoard({
                 <p className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums">
                   +{data.newUsers30d}
                 </p>
-                <p className="text-[11px] text-muted-foreground">30 hari terakhir</p>
+                <p className="text-[11px] text-muted-foreground">{tx("30 hari terakhir", "Last 30 days")}</p>
               </div>
             );
 
@@ -340,7 +343,7 @@ export function ControlWidgetBoard({
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-foreground">Application Registry</p>
                   <Link href="/control/users" className="text-[11px] font-medium text-primary hover:underline">
-                    Kelola Akses
+                    {tx("Kelola Akses", "Manage Access")}
                   </Link>
                 </div>
                 <div className="space-y-2">
@@ -351,7 +354,7 @@ export function ControlWidgetBoard({
                     >
                       <span className="font-medium">{app.name}</span>
                       <Badge variant={app.is_enabled ? "success" : "secondary"}>
-                        {app.is_enabled ? "Aktif" : "Nonaktif"}
+                        {app.is_enabled ? tx("Aktif", "Active") : tx("Nonaktif", "Inactive")}
                       </Badge>
                     </div>
                   ))}
@@ -363,9 +366,9 @@ export function ControlWidgetBoard({
             return (
               <div className="space-y-3 h-full flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">Role Distribution</p>
+                  <p className="text-xs font-semibold text-foreground">{tx("Distribusi Role", "Role Distribution")}</p>
                   <Link href="/control/roles" className="text-[11px] font-medium text-primary hover:underline">
-                    Kelola Role
+                    {tx("Kelola Role", "Manage Roles")}
                   </Link>
                 </div>
                 <BentoDonutChart
@@ -382,7 +385,7 @@ export function ControlWidgetBoard({
             return (
               <div className="space-y-3 h-full flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">System Activity by Entity</p>
+                  <p className="text-xs font-semibold text-foreground">{tx("Aktivitas Sistem per Entitas", "System Activity by Entity")}</p>
                   <Activity className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <BentoBarChart
@@ -390,7 +393,7 @@ export function ControlWidgetBoard({
                     label: e.entity,
                     value: e.count,
                   }))}
-                  primaryLabel="Aktivitas"
+                  primaryLabel={tx("Aktivitas", "Activity")}
                   heightClass={preset === "medium" ? "h-28" : "h-36"}
                 />
               </div>
@@ -400,9 +403,9 @@ export function ControlWidgetBoard({
             return (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">Recent Audit Logs</p>
+                  <p className="text-xs font-semibold text-foreground">{tx("Audit Log Terbaru", "Recent Audit Logs")}</p>
                   <Link href="/control/logs" className="text-[11px] font-medium text-primary hover:underline">
-                    Lihat Semua
+                    {tx("Lihat Semua", "View All")}
                   </Link>
                 </div>
                 <div className="space-y-2">
@@ -424,7 +427,7 @@ export function ControlWidgetBoard({
                   ))}
                   {data.recentLogs.length === 0 && (
                     <p className="text-xs text-muted-foreground py-4 text-center">
-                      Belum ada aktivitas audit.
+                      {tx("Belum ada aktivitas audit.", "No audit activity yet.")}
                     </p>
                   )}
                 </div>
@@ -436,7 +439,7 @@ export function ControlWidgetBoard({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-foreground">
-                    Permission &amp; Role Changes
+                    {tx("Perubahan Role & Izin", "Permission & Role Changes")}
                   </p>
                   <ShieldAlert className="h-3.5 w-3.5 text-primary" />
                 </div>
@@ -454,7 +457,7 @@ export function ControlWidgetBoard({
                   ))}
                   {data.permissionChanges.length === 0 && (
                     <p className="text-xs text-muted-foreground py-4 text-center">
-                      Belum ada perubahan hak akses tercatat.
+                      {tx("Belum ada perubahan hak akses tercatat.", "No permission changes recorded yet.")}
                     </p>
                   )}
                 </div>

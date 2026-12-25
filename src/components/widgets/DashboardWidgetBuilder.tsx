@@ -53,7 +53,7 @@ export function DashboardWidgetBuilder({
   statuses = [],
   renderWidget,
 }: DashboardWidgetBuilderProps) {
-  const { t } = usePreferences();
+  const { t, tx } = usePreferences();
   const defMap = useMemo(
     () => new Map(definitions.map((d) => [d.id, d])),
     [definitions]
@@ -139,7 +139,10 @@ export function DashboardWidgetBuilder({
     setDraftLayout(packLayout(defaultLayout));
     setStatusMessage({
       type: "success",
-      text: "Layout dikembalikan ke pengaturan default. Tekan Save untuk menyimpan.",
+      text: tx(
+        "Layout dikembalikan ke pengaturan default. Tekan Save untuk menyimpan.",
+        "Layout reset to defaults. Click Save to apply."
+      ),
     });
   }
 
@@ -160,18 +163,21 @@ export function DashboardWidgetBuilder({
       if (!res.ok) {
         setStatusMessage({
           type: "error",
-          text: "Layout tersimpan lokal, namun gagal sinkron ke server.",
+          text: tx(
+            "Layout tersimpan lokal, namun gagal sinkron ke server.",
+            "Layout saved locally, failed to sync to server."
+          ),
         });
       } else {
         setStatusMessage({
           type: "success",
-          text: "Layout dashboard berhasil disimpan.",
+          text: tx("Layout dashboard berhasil disimpan.", "Dashboard layout saved."),
         });
       }
     } catch {
       setStatusMessage({
         type: "error",
-        text: "Layout tersimpan lokal (offline).",
+        text: tx("Layout tersimpan lokal (offline).", "Layout saved locally (offline)."),
       });
     }
     setSavedLayout(packed);
@@ -279,7 +285,7 @@ export function DashboardWidgetBuilder({
               {title}
             </h2>
             <p className="text-[11px] text-muted-foreground tabular-nums">
-              {activeLayout.length} widget aktif
+              {tx(`${activeLayout.length} widget aktif`, `${activeLayout.length} active widgets`)}
             </p>
           </div>
         </div>
@@ -422,7 +428,7 @@ export function DashboardWidgetBuilder({
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      title="Ubah ukuran widget"
+                      title={tx("Ubah ukuran widget", "Resize widget")}
                       onClick={() => setSizeTarget(instance)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-card border border-border/70 text-[10px] font-semibold text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
                     >
@@ -432,7 +438,7 @@ export function DashboardWidgetBuilder({
                     {def.configFields && def.configFields.length > 0 && (
                       <button
                         type="button"
-                        title="Konfigurasi widget"
+                        title={tx("Konfigurasi widget", "Configure widget")}
                         onClick={() => setConfigTarget(instance)}
                         className="p-1.5 rounded-lg hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
                       >
@@ -441,7 +447,7 @@ export function DashboardWidgetBuilder({
                     )}
                     <button
                       type="button"
-                      title="Hapus widget"
+                      title={tx("Hapus widget", "Remove widget")}
                       onClick={() => removeWidget(instance.instanceId)}
                       className="p-1.5 rounded-lg hover:bg-destructive/15 text-muted-foreground hover:text-destructive transition-colors"
                     >
@@ -466,10 +472,13 @@ export function DashboardWidgetBuilder({
       {activeLayout.length === 0 && (
         <div className="glass-card glass-enter rounded-[24px] border-dashed p-10 text-center space-y-3">
           <p className="text-sm font-semibold text-foreground">
-            Belum ada widget pada dashboard ini
+            {tx("Belum ada widget pada dashboard ini", "No widgets on this dashboard yet")}
           </p>
           <p className="text-xs text-muted-foreground">
-            Klik Edit Widgets lalu Add Widget untuk menambahkan komponen operasional.
+            {tx(
+              "Klik Edit Widgets lalu Add Widget untuk menambahkan komponen operasional.",
+              "Click Edit Widgets then Add Widget to add operational blocks."
+            )}
           </p>
         </div>
       )}
@@ -481,10 +490,13 @@ export function DashboardWidgetBuilder({
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/45 dark:border-white/10">
               <div>
                 <h3 className="text-base font-bold text-foreground">
-                  Widget Library
+                  {tx("Pustaka Widget", "Widget Library")}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Pilih widget berbasis data nyata dan tentukan ukuran tampilannya
+                  {tx(
+                    "Pilih widget berbasis data nyata dan tentukan ukuran tampilannya",
+                    "Pick live-data widgets and choose their display size"
+                  )}
                 </p>
               </div>
               <button
@@ -502,7 +514,10 @@ export function DashboardWidgetBuilder({
                 <input
                   value={librarySearch}
                   onChange={(e) => setLibrarySearch(e.target.value)}
-                  placeholder="Cari widget berdasarkan nama atau kategori..."
+                  placeholder={tx(
+                    "Cari widget berdasarkan nama atau kategori...",
+                    "Search widgets by name or category..."
+                  )}
                   className="w-full rounded-xl border border-input bg-background pl-9 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-ring/30"
                 />
               </div>
@@ -519,7 +534,7 @@ export function DashboardWidgetBuilder({
                         : "bg-background text-muted-foreground border-border/70 hover:text-foreground"
                     )}
                   >
-                    {cat === "ALL" ? "Semua Kategori" : cat}
+                    {cat === "ALL" ? tx("Semua Kategori", "All Categories") : cat}
                   </button>
                 ))}
               </div>
@@ -552,7 +567,9 @@ export function DashboardWidgetBuilder({
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-border/50">
                       <span className="text-[11px] text-muted-foreground">
-                        {count > 0 ? `${count} terpasang` : "Belum terpasang"}
+                        {count > 0
+                          ? tx(`${count} terpasang`, `${count} added`)
+                          : tx("Belum terpasang", "Not added")}
                       </span>
                       <div className="flex items-center gap-1">
                         {presets.map((p) => (
@@ -574,7 +591,10 @@ export function DashboardWidgetBuilder({
               })}
               {filteredDefinitions.length === 0 && (
                 <div className="col-span-full py-8 text-center text-xs text-muted-foreground">
-                  Tidak ada widget yang sesuai dengan pencarian.
+                  {tx(
+                    "Tidak ada widget yang sesuai dengan pencarian.",
+                    "No widgets match your search."
+                  )}
                 </div>
               )}
             </div>
@@ -628,6 +648,7 @@ function WidgetConfigModal({
   onClose: () => void;
   onSave: (cfg: WidgetConfig) => void;
 }) {
+  const { tx } = usePreferences();
   const [cfg, setCfg] = useState<WidgetConfig>({
     ...def.defaultConfig,
     ...instance.config,
@@ -641,10 +662,13 @@ function WidgetConfigModal({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-foreground">
-              Konfigurasi: {def.title}
+              {tx("Konfigurasi:", "Configure:")} {def.title}
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Pengaturan berlaku khusus untuk instance widget ini
+              {tx(
+                "Pengaturan berlaku khusus untuk instance widget ini",
+                "Settings apply only to this widget instance"
+              )}
             </p>
           </div>
           <button
@@ -660,7 +684,7 @@ function WidgetConfigModal({
           {fields.includes("period") && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Rentang Waktu
+                {tx("Rentang Waktu", "Date Range")}
               </label>
               <select
                 value={cfg.period ?? "30d"}
@@ -669,11 +693,11 @@ function WidgetConfigModal({
                 }
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               >
-                <option value="today">Hari Ini</option>
-                <option value="7d">7 Hari Terakhir</option>
-                <option value="30d">30 Hari Terakhir</option>
-                <option value="90d">90 Hari Terakhir</option>
-                <option value="all">Semua Data</option>
+                <option value="today">{tx("Hari Ini", "Today")}</option>
+                <option value="7d">{tx("7 Hari Terakhir", "Last 7 Days")}</option>
+                <option value="30d">{tx("30 Hari Terakhir", "Last 30 Days")}</option>
+                <option value="90d">{tx("90 Hari Terakhir", "Last 90 Days")}</option>
+                <option value="all">{tx("Semua Data", "All Time")}</option>
               </select>
             </div>
           )}
@@ -681,7 +705,7 @@ function WidgetConfigModal({
           {fields.includes("comparisonPeriod") && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Periode Pembanding
+                {tx("Periode Pembanding", "Comparison Period")}
               </label>
               <select
                 value={cfg.comparisonPeriod ?? "none"}
@@ -693,9 +717,9 @@ function WidgetConfigModal({
                 }
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               >
-                <option value="none">Tanpa Pembanding</option>
-                <option value="prev_period">Periode Sebelumnya</option>
-                <option value="prev_month">Bulan Lalu</option>
+                <option value="none">{tx("Tanpa Pembanding", "None")}</option>
+                <option value="prev_period">{tx("Periode Sebelumnya", "Previous Period")}</option>
+                <option value="prev_month">{tx("Bulan Lalu", "Last Month")}</option>
               </select>
             </div>
           )}
@@ -703,14 +727,14 @@ function WidgetConfigModal({
           {fields.includes("category") && categories.length > 0 && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Kategori
+                {tx("Kategori", "Category")}
               </label>
               <select
                 value={cfg.category ?? "ALL"}
                 onChange={(e) => setCfg({ ...cfg, category: e.target.value })}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               >
-                <option value="ALL">Semua Kategori</option>
+                <option value="ALL">{tx("Semua Kategori", "All Categories")}</option>
                 {categories.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -723,14 +747,14 @@ function WidgetConfigModal({
           {fields.includes("warehouseId") && warehouses.length > 0 && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Gudang / Cabang
+                {tx("Gudang / Cabang", "Warehouse / Branch")}
               </label>
               <select
                 value={cfg.warehouseId ?? "ALL"}
                 onChange={(e) => setCfg({ ...cfg, warehouseId: e.target.value })}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               >
-                <option value="ALL">Semua Cabang</option>
+                <option value="ALL">{tx("Semua Cabang", "All Branches")}</option>
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
@@ -743,14 +767,14 @@ function WidgetConfigModal({
           {fields.includes("status") && statuses.length > 0 && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Status Transaksi
+                {tx("Status Transaksi", "Transaction Status")}
               </label>
               <select
                 value={cfg.status ?? "ALL"}
                 onChange={(e) => setCfg({ ...cfg, status: e.target.value })}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               >
-                <option value="ALL">Semua Status</option>
+                <option value="ALL">{tx("Semua Status", "All Statuses")}</option>
                 {statuses.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -763,12 +787,12 @@ function WidgetConfigModal({
           {fields.includes("sku") && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Filter Produk / SKU
+                {tx("Filter Produk / SKU", "Filter Product / SKU")}
               </label>
               <input
                 value={cfg.sku ?? ""}
                 onChange={(e) => setCfg({ ...cfg, sku: e.target.value })}
-                placeholder="Ketik SKU atau nama produk..."
+                placeholder={tx("Ketik SKU atau nama produk...", "Type SKU or product name...")}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               />
             </div>
@@ -777,7 +801,7 @@ function WidgetConfigModal({
           {fields.includes("chartType") && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Jenis Tampilan / Grafik
+                {tx("Jenis Tampilan / Grafik", "Display / Chart Type")}
               </label>
               <select
                 value={cfg.chartType ?? "bar"}
@@ -789,9 +813,9 @@ function WidgetConfigModal({
                 }
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               >
-                <option value="bar">Bar Chart</option>
-                <option value="line">Tren Garis</option>
-                <option value="list">Ringkasan Daftar</option>
+                <option value="bar">{tx("Bar Chart", "Bar Chart")}</option>
+                <option value="line">{tx("Tren Garis", "Line Trend")}</option>
+                <option value="list">{tx("Ringkasan Daftar", "List Summary")}</option>
               </select>
             </div>
           )}
@@ -799,7 +823,7 @@ function WidgetConfigModal({
           {fields.includes("displayMode") && (
             <div>
               <label className="block font-medium text-muted-foreground mb-1">
-                Format Tampilan
+                {tx("Format Tampilan", "Display Format")}
               </label>
               <select
                 value={cfg.displayMode ?? "number"}
@@ -811,8 +835,8 @@ function WidgetConfigModal({
                 }
                 className="w-full rounded-xl border border-input bg-background px-3 py-2"
               >
-                <option value="number">Angka Aktual</option>
-                <option value="percentage">Persentase (%)</option>
+                <option value="number">{tx("Angka Aktual", "Actual Number")}</option>
+                <option value="percentage">{tx("Persentase (%)", "Percentage (%)")}</option>
               </select>
             </div>
           )}
@@ -824,14 +848,14 @@ function WidgetConfigModal({
             onClick={onClose}
             className="neu-btn px-4 py-2 rounded-xl text-xs font-semibold text-foreground"
           >
-            Batal
+            {tx("Batal", "Cancel")}
           </button>
           <button
             type="button"
             onClick={() => onSave(cfg)}
             className="neu-btn-primary px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
           >
-            Terapkan
+            {tx("Terapkan", "Apply")}
           </button>
         </div>
       </div>

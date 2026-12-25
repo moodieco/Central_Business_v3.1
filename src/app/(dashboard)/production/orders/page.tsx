@@ -7,7 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmActionDialog, DateInputDDMMYY } from "@/components/kit/confirm-dialog";
+import { CollapsibleFilterPanel } from "@/components/kit/collapsible-filter";
 import { GlassSelect } from "@/components/kit/glass-select";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { formatDate } from "@/lib/core/format";
 import { MotionModal } from "@/components/motion/MotionPrimitives";
 import { computePoMetricsFromChildren } from "@/lib/production/sync";
@@ -185,6 +187,8 @@ function getCanonicalPoStatus(o: PoRow): {
 }
 
 export default function ProductionOrdersPage() {
+  const { language, tx } = usePreferences();
+  const locale = language === "en" ? "en-US" : "id-ID";
   const [orders, setOrders] = useState<PoRow[]>([]);
   const [vendors, setVendors] = useState<VendorOpt[]>([]);
   const [fabrics, setFabrics] = useState<FabricOpt[]>([]);
@@ -209,7 +213,7 @@ export default function ProductionOrdersPage() {
 
   const [activePo, setActivePo] = useState<{
     po: PoRow;
-    tab: "cutting" | "cmt" | "receiving" | "surat-jalan";
+    tab: "cutting" | "cmt" | "receiving" | "surat-jalan" | "logs";
   } | null>(null);
   const [skuDetailPo, setSkuDetailPo] = useState<PoRow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -516,15 +520,18 @@ export default function ProductionOrdersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader
-          title="Production Orders"
-          description="Pusat pengelolaan alur Produksi: Pemotongan → Penjahitan CMT → Penerimaan Warehouse & Surat Jalan."
+          title={tx("Production Orders", "Production Orders")}
+          description={tx(
+            "Pusat pengelolaan alur Produksi: Pemotongan → Penjahitan CMT → Penerimaan Warehouse & Surat Jalan.",
+            "Production workflow hub: Cutting → CMT Sewing → Warehouse Receiving & Delivery Notes."
+          )}
         />
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={openTariffModal}>
-            <Settings2 className="h-4 w-4 mr-1.5" /> Tarif
+            <Settings2 className="h-4 w-4 mr-1.5" /> {tx("Tarif", "Rates")}
           </Button>
           <Button onClick={openAddModal}>
-            <Plus className="h-4 w-4 mr-1.5" /> Add Production Order
+            <Plus className="h-4 w-4 mr-1.5" /> {tx("Tambah PO Produksi", "Add Production Order")}
           </Button>
         </div>
       </div>
@@ -532,11 +539,11 @@ export default function ProductionOrdersPage() {
       {/* Ringkasan Produksi Clickable Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { key: "planned" as const, label: "Total Direncanakan", val: totals.planned, color: "" },
-          { key: "cuttingDone" as const, label: "Selesai Dipotong", val: totals.cuttingDone, color: "text-amber-600" },
-          { key: "sewing" as const, label: "Sedang Dijahit (CMT)", val: totals.sewing, color: "text-blue-600" },
-          { key: "received" as const, label: "Diterima Warehouse", val: totals.received, color: "text-emerald-600" },
-          { key: "pending" as const, label: "Belum Diterima", val: totals.pending, color: "text-rose-600" },
+          { key: "planned" as const, label: tx("Total Direncanakan", "Total Planned"), val: totals.planned, color: "" },
+          { key: "cuttingDone" as const, label: tx("Selesai Dipotong", "Cutting Completed"), val: totals.cuttingDone, color: "text-amber-600" },
+          { key: "sewing" as const, label: tx("Sedang Dijahit (CMT)", "In Sewing (CMT)"), val: totals.sewing, color: "text-blue-600" },
+          { key: "received" as const, label: tx("Diterima Warehouse", "Received in Warehouse"), val: totals.received, color: "text-emerald-600" },
+          { key: "pending" as const, label: tx("Belum Diterima", "Pending Receiving"), val: totals.pending, color: "text-rose-600" },
         ].map((card) => {
           const active = selectedStageCard === card.key;
           return (
@@ -554,7 +561,7 @@ export default function ProductionOrdersPage() {
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground">{card.label}</p>
                   <p className={`text-xl font-bold tabular-nums ${card.color}`}>
-                    {card.val.toLocaleString("id-ID")} pcs
+                    {card.val.toLocaleString(locale)} pcs
                   </p>
                 </CardContent>
               </Card>
@@ -568,20 +575,20 @@ export default function ProductionOrdersPage() {
         <Card className="border-primary/40">
           <CardHeader className="flex flex-row items-center justify-between py-3">
             <CardTitle className="text-sm">
-              Detail PO:{" "}
+              {tx("Detail PO:", "PO Details:")}{" "}
               {selectedStageCard === "planned"
-                ? "Total Direncanakan"
+                ? tx("Total Direncanakan", "Total Planned")
                 : selectedStageCard === "cuttingDone"
-                ? "Selesai Dipotong"
+                ? tx("Selesai Dipotong", "Cutting Completed")
                 : selectedStageCard === "sewing"
-                ? "Sedang Dijahit (CMT)"
+                ? tx("Sedang Dijahit (CMT)", "In Sewing (CMT)")
                 : selectedStageCard === "received"
-                ? "Diterima Warehouse"
-                : "Belum Diterima"}{" "}
+                ? tx("Diterima Warehouse", "Received in Warehouse")
+                : tx("Belum Diterima", "Pending Receiving")}{" "}
               ({stageOrders.length} PO)
             </CardTitle>
             <Button size="sm" variant="ghost" onClick={() => setSelectedStageCard(null)}>
-              Tutup
+              {tx("Tutup", "Close")}
             </Button>
           </CardHeader>
           <CardContent className="pt-0">
@@ -636,50 +643,64 @@ export default function ProductionOrdersPage() {
         </Card>
       )}
 
-      {/* Filter & Search Bar with Date Range */}
-      <div className="glass-card rounded-[22px] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3">
-        <div className="relative flex-1 min-w-0">
-          <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            placeholder="Cari Nomor PO, Produk, SKU, atau Vendor..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-10 pl-9 pr-3 rounded-xl text-sm"
-          />
+      {/* Collapsible Filter & Search Bar */}
+      <CollapsibleFilterPanel
+        label={tx("Filter", "Filters")}
+        activeCount={[search.trim(), dateFrom, dateTo, statusFilter].filter(Boolean).length}
+        onClearAll={() => {
+          setSearch("");
+          setDateFrom("");
+          setDateTo("");
+          setStatusFilter("");
+        }}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="relative flex-1 min-w-0">
+            <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              placeholder={tx(
+                "Cari Kode Produksi, Produk, SKU, atau Vendor...",
+                "Search Production Code, Product, SKU, or Vendor..."
+              )}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full h-10 pl-9 pr-3 rounded-xl text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 lg:w-[300px] shrink-0">
+            <DateInputDDMMYY
+              value={dateFrom}
+              onChange={(v) => setDateFrom(v)}
+              className="h-10"
+            />
+            <span className="text-xs font-medium text-muted-foreground">{tx("s/d", "to")}</span>
+            <DateInputDDMMYY
+              value={dateTo}
+              onChange={(v) => setDateTo(v)}
+              className="h-10"
+            />
+          </div>
+          <div className="w-full lg:w-56 shrink-0">
+            <GlassSelect
+              value={statusFilter}
+              onChange={setStatusFilter}
+              ariaLabel={tx("Filter status produksi", "Filter production status")}
+              placeholder={tx("Semua Status", "All Statuses")}
+              options={[
+                { value: "", label: tx("Semua Status", "All Statuses") },
+                { value: "DRAFT", label: tx("Draft", "Draft") },
+                { value: "STOCK_WAIT", label: tx("Menunggu / Validasi Stok", "Awaiting Stock Check") },
+                { value: "READY_FOR_CUTTING", label: tx("Siap Potong", "Ready for Cutting") },
+                { value: "CUTTING_IN_PROGRESS", label: tx("Sedang Dipotong", "Cutting in Progress") },
+                { value: "CUTTING_COMPLETED", label: tx("Selesai Potong", "Cutting Completed") },
+                { value: "SEWING_IN_PROGRESS", label: tx("Sedang Dijahit", "Sewing in Progress") },
+                { value: "PARTIALLY_RECEIVED", label: tx("Diterima Sebagian", "Partially Received") },
+                { value: "COMPLETED", label: tx("Selesai", "Completed") },
+              ]}
+            />
+          </div>
         </div>
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 lg:w-[300px] shrink-0">
-          <DateInputDDMMYY
-            value={dateFrom}
-            onChange={(v) => setDateFrom(v)}
-            className="h-10"
-          />
-          <span className="text-xs font-medium text-muted-foreground">s/d</span>
-          <DateInputDDMMYY
-            value={dateTo}
-            onChange={(v) => setDateTo(v)}
-            className="h-10"
-          />
-        </div>
-        <div className="w-full lg:w-56 shrink-0">
-          <GlassSelect
-            value={statusFilter}
-            onChange={setStatusFilter}
-            ariaLabel="Filter status produksi"
-            placeholder="Semua Status"
-            options={[
-              { value: "", label: "Semua Status" },
-              { value: "DRAFT", label: "Draft" },
-              { value: "STOCK_WAIT", label: "Menunggu / Validasi Stok" },
-              { value: "READY_FOR_CUTTING", label: "Ready for Cutting" },
-              { value: "CUTTING_IN_PROGRESS", label: "Cutting in Progress" },
-              { value: "CUTTING_COMPLETED", label: "Cutting Completed" },
-              { value: "SEWING_IN_PROGRESS", label: "Sewing in Progress" },
-              { value: "PARTIALLY_RECEIVED", label: "Partially Received" },
-              { value: "COMPLETED", label: "Completed" },
-            ]}
-          />
-        </div>
-      </div>
+      </CollapsibleFilterPanel>
 
       {error && <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-sm text-rose-600">{error}</div>}
       {msg && <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-700">{msg}</div>}
@@ -688,15 +709,27 @@ export default function ProductionOrdersPage() {
       {[
         {
           key: "active",
-          title: `ACTIVE PRODUCTION ORDERS (${activeOrders.length})`,
+          title: tx(
+            `ORDER PRODUKSI AKTIF (${activeOrders.length})`,
+            `ACTIVE PRODUCTION ORDERS (${activeOrders.length})`
+          ),
           list: activeOrders,
-          empty: "Tidak ada Production Order yang sedang berjalan.",
+          empty: tx(
+            "Tidak ada Production Order yang sedang berjalan.",
+            "No active production orders right now."
+          ),
         },
         {
           key: "completed",
-          title: `COMPLETED PRODUCTION ORDERS (${completedOrders.length})`,
+          title: tx(
+            `ORDER PRODUKSI SELESAI (${completedOrders.length})`,
+            `COMPLETED PRODUCTION ORDERS (${completedOrders.length})`
+          ),
           list: completedOrders,
-          empty: "Belum ada Production Order yang selesai.",
+          empty: tx(
+            "Belum ada Production Order yang selesai.",
+            "No completed production orders yet."
+          ),
         },
       ].map((section) => (
         <Card key={section.key} className={section.key === "completed" ? "opacity-90" : undefined}>
@@ -708,15 +741,15 @@ export default function ProductionOrdersPage() {
               <thead className="bg-muted/50 border-b border-border text-muted-foreground whitespace-nowrap">
                 <tr>
                   <th className="w-9 px-2 py-3" />
-                  <th className="text-center px-3 py-3">Kode Produksi</th>
-                  <th className="text-center px-3 py-3">Roll</th>
-                  <th className="text-center px-3 py-3">Vendor</th>
-                  <th className="text-center px-3 py-3">Cutting</th>
-                  <th className="text-center px-3 py-3">Alokasi</th>
-                  <th className="text-center px-3 py-3">Diterima</th>
-                  <th className="text-center px-3 py-3">Sisa</th>
-                  <th className="text-center px-3 py-3">Status</th>
-                  <th className="text-center px-4 py-3">Aksi</th>
+                  <th className="text-center px-3 py-3">{tx("Kode Produksi", "Production Code")}</th>
+                  <th className="text-center px-3 py-3">{tx("Roll", "Rolls")}</th>
+                  <th className="text-center px-3 py-3">{tx("Vendor", "Vendor")}</th>
+                  <th className="text-center px-3 py-3">{tx("Cutting", "Cutting")}</th>
+                  <th className="text-center px-3 py-3">{tx("Alokasi", "Allocated")}</th>
+                  <th className="text-center px-3 py-3">{tx("Diterima", "Received")}</th>
+                  <th className="text-center px-3 py-3">{tx("Sisa", "Remaining")}</th>
+                  <th className="text-center px-3 py-3">{tx("Status", "Status")}</th>
+                  <th className="text-center px-4 py-3">{tx("Aksi", "Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -751,12 +784,12 @@ export default function ProductionOrdersPage() {
                         : "receiving";
                     const actionLabel =
                       d.cutTotal === 0
-                        ? "Cutting"
+                        ? tx("Cutting", "Cutting")
                         : d.unallocatedTotal > 0
-                        ? "Bagi Vendor"
+                        ? tx("Bagi Vendor", "Assign Vendors")
                         : st.code === "COMPLETED"
-                        ? "Detail"
-                        : "Kelola";
+                        ? tx("Detail", "Details")
+                        : tx("Kelola", "Manage");
 
                     return (
                       <Fragment key={o.id}>
@@ -800,7 +833,7 @@ export default function ProductionOrdersPage() {
                           </td>
                           <td className="px-3 py-3 text-left align-middle">
                             <div className="text-[11px] text-muted-foreground">
-                              Potong:{" "}
+                              {tx("Potong:", "Cut:")}{" "}
                               <span className="text-foreground font-medium">
                                 {o.cutter_vendor?.name ?? "-"}
                               </span>
@@ -822,11 +855,11 @@ export default function ProductionOrdersPage() {
                                   onClick={() => setActivePo({ po: o, tab: "cmt" })}
                                   className="inline-flex items-center rounded-md border border-dashed border-amber-500/70 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 transition-colors"
                                 >
-                                  + Pilih Vendor Jahit
+                                  {tx("+ Pilih Vendor Jahit", "+ Assign Sewing Vendor")}
                                 </button>
                               ) : (
                                 <span className="text-[11px] text-muted-foreground">
-                                  Jahit: menunggu cutting
+                                  {tx("Jahit: menunggu cutting", "Sewing: awaiting cutting")}
                                 </span>
                               )}
                             </div>
@@ -837,7 +870,7 @@ export default function ProductionOrdersPage() {
                                 {d.cutTotal} pcs
                               </span>
                             ) : (
-                              <span className="text-muted-foreground">Belum</span>
+                              <span className="text-muted-foreground">{tx("Belum", "Pending")}</span>
                             )}
                           </td>
                           <td className="px-3 py-3 align-middle text-center tabular-nums font-semibold text-sky-600 dark:text-sky-400">
@@ -1455,9 +1488,12 @@ export default function ProductionOrdersPage() {
         onCancel={() => setConfirmCreatePo(false)}
         onConfirm={executeCreatePo}
         loading={savingPo}
-        title="Simpan Production Order Baru?"
-        description={`Buat Production Order dengan ${form.items.filter((i) => i.variant_id && Number(i.estimated_fabric_qty) > 0).length} baris kombinasi & total ${rollRequirementsSummary.reduce((s, r) => s + r.needed, 0)} roll kain (otomatis di-reserve)?`}
-        confirmLabel="Ya, Buat PO"
+        title={tx("Simpan Production Order Baru?", "Save New Production Order?")}
+        description={tx(
+          `Buat Production Order dengan ${form.items.filter((i) => i.variant_id && Number(i.estimated_fabric_qty) > 0).length} baris kombinasi & total ${rollRequirementsSummary.reduce((s, r) => s + r.needed, 0)} roll kain (otomatis di-reserve)?`,
+          `Create Production Order with ${form.items.filter((i) => i.variant_id && Number(i.estimated_fabric_qty) > 0).length} item rows & ${rollRequirementsSummary.reduce((s, r) => s + r.needed, 0)} fabric rolls (auto-reserved)?`
+        )}
+        confirmLabel={tx("Ya, Buat PO", "Yes, Create PO")}
       />
 
       <ConfirmActionDialog
@@ -1465,9 +1501,12 @@ export default function ProductionOrdersPage() {
         onCancel={() => setConfirmSaveTariff(false)}
         onConfirm={executeSaveTariffs}
         loading={savingTariff}
-        title="Simpan Perubahan Tarif Produksi?"
-        description={`Perbarui tarif potong & jahit untuk ${tariffProducts.length} produk?`}
-        confirmLabel="Ya, Simpan Tarif"
+        title={tx("Simpan Perubahan Tarif Produksi?", "Save Production Rate Changes?")}
+        description={tx(
+          `Perbarui tarif potong & jahit untuk ${tariffProducts.length} produk?`,
+          `Update cutting & sewing rates for ${tariffProducts.length} products?`
+        )}
+        confirmLabel={tx("Ya, Simpan Tarif", "Yes, Save Rates")}
       />
     </div>
   );

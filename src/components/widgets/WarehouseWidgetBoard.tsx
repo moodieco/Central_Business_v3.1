@@ -370,7 +370,8 @@ export function WarehouseWidgetBoard({
   initialLayout?: WidgetInstance[] | null;
   canViewTransactions: boolean;
 }) {
-  const { formatCurrency, formatNumber } = usePreferences();
+  const { formatCurrency, formatNumber, language, tx } = usePreferences();
+  const locale = language === "en" ? "en-US" : "id-ID";
   const categories = data.categoryBreakdown.map((c) => c.category);
   const dailyOutSeries = data.dailyMovement.map((d) => d.outQty);
   const dailyInSeries = data.dailyMovement.map((d) => d.inQty);
@@ -900,7 +901,7 @@ export function WarehouseWidgetBoard({
                   ))}
                   {data.lowStockItems.length === 0 && (
                     <p className="text-xs text-muted-foreground py-4 text-center">
-                      Seluruh stok dalam kondisi aman.
+                      {tx("Seluruh stok dalam kondisi aman.", "All stock levels are healthy.")}
                     </p>
                   )}
                 </div>
@@ -911,10 +912,10 @@ export function WarehouseWidgetBoard({
             return (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">Recent Activities</p>
+                  <p className="text-xs font-semibold text-foreground">{tx("Aktivitas Terbaru", "Recent Activities")}</p>
                   {canViewTransactions && (
                     <Link href="/transactions" className="text-[11px] font-medium text-foreground underline underline-offset-4">
-                      Log Transaksi
+                      {tx("Log Transaksi", "Transaction Log")}
                     </Link>
                   )}
                 </div>
@@ -937,7 +938,7 @@ export function WarehouseWidgetBoard({
                   ))}
                   {data.recentMovements.length === 0 && (
                     <p className="text-xs text-muted-foreground py-4 text-center">
-                      Belum ada aktivitas mutasi stok.
+                      {tx("Belum ada aktivitas mutasi stok.", "No stock movement activity yet.")}
                     </p>
                   )}
                 </div>
@@ -949,7 +950,7 @@ export function WarehouseWidgetBoard({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-foreground">
-                    Fast Moving Products (30 Hari)
+                    {tx("Produk Cepat Keluar (30 Hari)", "Fast Moving Products (30 Days)")}
                   </p>
                   <Activity className="h-3.5 w-3.5 text-muted-foreground" />
                 </div>
@@ -964,12 +965,12 @@ export function WarehouseWidgetBoard({
                         <p className="text-[10px] font-mono text-muted-foreground">{p.sku}</p>
                       </div>
                       <span className="font-semibold tabular-nums">
-                        {p.outQty.toLocaleString("id-ID")} pcs
+                        {p.outQty.toLocaleString(locale)} pcs
                       </span>
                     </div>
                   ))}
                   {data.topMovingProducts.length === 0 && (
-                    <p className="text-xs text-muted-foreground">Belum ada data outbound.</p>
+                    <p className="text-xs text-muted-foreground">{tx("Belum ada data outbound.", "No outbound data yet.")}</p>
                   )}
                 </div>
               </div>
@@ -979,7 +980,7 @@ export function WarehouseWidgetBoard({
             return (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">Slow Moving Products</p>
+                  <p className="text-xs font-semibold text-foreground">{tx("Produk Lambat Keluar", "Slow Moving Products")}</p>
                   <TrendingDown className="h-3.5 w-3.5 text-warning" />
                 </div>
                 <div className="space-y-2">
@@ -993,12 +994,12 @@ export function WarehouseWidgetBoard({
                         <p className="text-[10px] font-mono text-muted-foreground">{p.sku}</p>
                       </div>
                       <span className="text-muted-foreground tabular-nums">
-                        {p.qty.toLocaleString("id-ID")} pcs diam
+                        {p.qty.toLocaleString(locale)} {tx("pcs diam", "pcs idle")}
                       </span>
                     </div>
                   ))}
                   {data.slowMovingProducts.length === 0 && (
-                    <p className="text-xs text-muted-foreground">Tidak ada stok mengendap.</p>
+                    <p className="text-xs text-muted-foreground">{tx("Tidak ada stok mengendap.", "No idle stock.")}</p>
                   )}
                 </div>
               </div>
@@ -1007,7 +1008,7 @@ export function WarehouseWidgetBoard({
           case "wh_pending_ops":
             return (
               <div className="flex flex-col justify-between h-full gap-2">
-                <p className="text-xs font-semibold text-foreground">Pending Adjustments</p>
+                <p className="text-xs font-semibold text-foreground">{tx("Penyesuaian Menunggu", "Pending Adjustments")}</p>
                 <Link
                   href="/inventory/adjustments"
                   className="rounded-xl bg-muted/50 px-3 py-3 hover:bg-accent/60 transition-colors flex items-center justify-between"
@@ -1030,28 +1031,32 @@ export function WarehouseWidgetBoard({
               <div className="space-y-3 h-full flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-foreground">Top Products di Vendor Jahit (CMT)</p>
+                    <p className="text-xs font-semibold text-foreground">{tx("Produk Teratas di Vendor Jahit (CMT)", "Top Products at Sewing Vendors (CMT)")}</p>
                     <p className="text-[11px] text-muted-foreground">
-                      {totalOrders} pesanan · Total {formatNumber(totalOrdered)} pcs · Diterima{" "}
+                      {tx(
+                        `${totalOrders} pesanan · Total ${formatNumber(totalOrdered)} pcs · Diterima `,
+                        `${totalOrders} orders · Total ${formatNumber(totalOrdered)} pcs · Received `
+                      )}
                       <span className="text-emerald-600 font-semibold">{formatNumber(totalReceived)}</span> vs{" "}
-                      <span className="text-amber-600 font-semibold">{formatNumber(totalPending)}</span> belum diterima
+                      <span className="text-amber-600 font-semibold">{formatNumber(totalPending)}</span>{" "}
+                      {tx("belum diterima", "pending")}
                     </p>
                   </div>
                   <Badge variant="outline" className="text-[10px] shrink-0">
-                    Ratio Chart
+                    {tx("Rasio", "Ratio Chart")}
                   </Badge>
                 </div>
                 {cmtRows.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-6 text-center">
-                    Belum ada produk aktif di vendor CMT.
+                    {tx("Belum ada produk aktif di vendor CMT.", "No active products at CMT vendors.")}
                   </p>
                 ) : (
                   <div className="space-y-3">
                     {totalOrdered > 0 && (
                       <BentoSegmentedBar
                         segments={[
-                          { label: `Diterima Warehouse (${formatNumber(totalReceived)})`, value: totalReceived, colorClass: "bg-emerald-500" },
-                          { label: `Belum Diterima / CMT (${formatNumber(totalPending)})`, value: totalPending, colorClass: "bg-amber-500" },
+                          { label: tx(`Diterima Warehouse (${formatNumber(totalReceived)})`, `Received (${formatNumber(totalReceived)})`), value: totalReceived, colorClass: "bg-emerald-500" },
+                          { label: tx(`Belum Diterima / CMT (${formatNumber(totalPending)})`, `Pending / CMT (${formatNumber(totalPending)})`), value: totalPending, colorClass: "bg-amber-500" },
                         ]}
                       />
                     )}
@@ -1060,7 +1065,7 @@ export function WarehouseWidgetBoard({
                         label: `${r.label} (${r.orderCount ?? 1} PO · ${formatNumber(r.receivedQty ?? 0)}/${formatNumber(r.orderedQty ?? r.qty)})`,
                         value: r.remainingQty ?? r.qty,
                       }))}
-                      centerLabel="Di Vendor"
+                      centerLabel={tx("Di Vendor", "At Vendor")}
                     />
                   </div>
                 )}

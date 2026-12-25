@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Search, X } from "lucide-react";
 import { sanitizeCsvCell, formatDateTime } from "@/lib/core/format";
+import { CollapsibleFilterPanel } from "@/components/kit/collapsible-filter";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 export interface TransactionRow {
   id: string;
@@ -35,6 +37,7 @@ export function TransactionsTable({
   initialSearch?: string;
 }) {
   const router = useRouter();
+  const { tx } = usePreferences();
   const [search, setSearch] = useState(initialSearch);
   const deferredSearch = useDeferredValue(search);
   const [typeFilter, setTypeFilter] = useState<string>(initialType);
@@ -113,65 +116,74 @@ export function TransactionsTable({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Transactions &amp; Stock Ledger
+          <h1 className="text-2xl font-semibold text-foreground">
+            {tx("Transaksi & Buku Stok", "Transactions & Stock Ledger")}
           </h1>
-          <p className="text-sm text-slate-500">
-            Jejak histori perubahan stok yang permanen dan dapat diaudit
+          <p className="text-sm text-muted-foreground">
+            {tx("Jejak histori perubahan stok yang permanen dan dapat diaudit", "Permanent, auditable trail of inventory stock movements")}
           </p>
         </div>
         <button
           onClick={exportCsv}
           disabled={filtered.length === 0}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="neu-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-foreground disabled:opacity-50"
         >
           <Download className="h-4 w-4" />
-          Export CSV
+          {tx("Ekspor CSV", "Export CSV")}
         </button>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Cari SKU, kode transaksi, user, atau session (Enter)..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                applyServerFilter(typeFilter, search);
-              }
-            }}
-            className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-        </div>
-        <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1">
-          {[
-            { key: "ALL", label: "Semua" },
-            { key: "IN", label: "Stock In" },
-            { key: "OUT", label: "Stock Out" },
-            { key: "ADJUSTMENT", label: "Adjustment" },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => {
-                setTypeFilter(tab.key);
-                applyServerFilter(tab.key, search);
+      {/* Collapsible Filters */}
+      <CollapsibleFilterPanel
+        activeCount={(search.trim() ? 1 : 0) + (typeFilter !== "ALL" ? 1 : 0)}
+        onClearAll={() => {
+          setSearch("");
+          setTypeFilter("ALL");
+          applyServerFilter("ALL", "");
+        }}
+      >
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder={tx("Cari SKU, kode transaksi, user, atau session (Enter)...", "Search SKU, movement code, user, or session (Enter)...")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyServerFilter(typeFilter, search);
+                }
               }}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                typeFilter === tab.key
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+              className="w-full h-10 rounded-xl pl-9 pr-3 text-sm"
+            />
+          </div>
+          <div className="neu-inset flex items-center gap-1 rounded-xl p-1 overflow-x-auto">
+            {[
+              { key: "ALL", label: tx("Semua", "All") },
+              { key: "IN", label: tx("Barang Masuk", "Stock In") },
+              { key: "OUT", label: tx("Barang Keluar", "Stock Out") },
+              { key: "ADJUSTMENT", label: tx("Penyesuaian", "Adjustment") },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => {
+                  setTypeFilter(tab.key);
+                  applyServerFilter(tab.key, search);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  typeFilter === tab.key
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </CollapsibleFilterPanel>
 
       {/* Ledger Table */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">

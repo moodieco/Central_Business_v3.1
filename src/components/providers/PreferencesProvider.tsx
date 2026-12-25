@@ -39,6 +39,7 @@ interface PreferencesContextValue {
   setThemeMode: (mode: ThemeMode) => Promise<void>;
   setLanguage: (language: AppLanguage) => Promise<void>;
   t: (key: TranslationKey | string) => string;
+  tx: (idText: string, enText: string) => string;
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
   formatCurrency: (value: number, currency?: string) => string;
   formatDate: (input: Date | string, options?: Intl.DateTimeFormatOptions) => string;
@@ -174,6 +175,11 @@ export function PreferencesProvider({
     [prefs.language]
   );
 
+  const tx = useCallback(
+    (idText: string, enText: string) => (prefs.language === "en" ? enText : idText),
+    [prefs.language]
+  );
+
   const formatNumber = useCallback(
     (value: number, options?: Intl.NumberFormatOptions) =>
       formatNumberLocale(value, prefs.language, options),
@@ -204,6 +210,7 @@ export function PreferencesProvider({
       setThemeMode,
       setLanguage,
       t,
+      tx,
       formatNumber,
       formatCurrency,
       formatDate,
@@ -219,6 +226,7 @@ export function PreferencesProvider({
       setThemeMode,
       setLanguage,
       t,
+      tx,
       formatNumber,
       formatCurrency,
       formatDate,
@@ -246,6 +254,7 @@ export function usePreferences(): PreferencesContextValue {
       setThemeMode: async () => {},
       setLanguage: async () => {},
       t: (key) => translate("id", key),
+      tx: (idText) => idText,
       formatNumber: (value, options) => formatNumberLocale(value, "id", options),
       formatCurrency: (value, currency) => formatCurrencyLocale(value, "id", currency),
       formatDate: (input, options) => formatDateLocale(input, "id", options),

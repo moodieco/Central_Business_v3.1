@@ -881,6 +881,9 @@ type ExpandableGlassSidebarProps = NavigationGlassProps & {
   emptyText?: string;
   collapseLabel?: string;
   expandLabel?: string;
+  crossAppGroupLabel?: string;
+  clearSearchLabel?: string;
+  matchingPagesLabel?: string;
   showCollapseButton?: boolean;
   onCloseMobile?: () => void;
   onExpandedChange?: (expanded: boolean) => void;
@@ -912,6 +915,9 @@ export function LiquidGlassExpandableSidebar({
   emptyText = "Belum ada halaman tersedia.",
   collapseLabel = "Ciutkan navigasi",
   expandLabel = "Perluas navigasi",
+  crossAppGroupLabel = "Semua Aplikasi",
+  clearSearchLabel = "Hapus pencarian",
+  matchingPagesLabel = "Halaman yang cocok ditampilkan.",
   motion = true,
   selectionLight = 1,
   effects,
@@ -1185,7 +1191,7 @@ export function LiquidGlassExpandableSidebar({
               <button
                 type="button"
                 className="gn-sidebar-icon-btn"
-                aria-label="Hapus pencarian"
+                aria-label={clearSearchLabel}
                 onClick={clearSearch}
               >
                 <X aria-hidden="true" />
@@ -1217,7 +1223,7 @@ export function LiquidGlassExpandableSidebar({
 
           {useCrossAppSearch ? (
             <div className="gn-sidebar-group">
-              <p>Semua Aplikasi ({crossAppMatches.length})</p>
+              <p>{crossAppGroupLabel} ({crossAppMatches.length})</p>
               <ul>
                 {crossAppMatches.map((item) => (
                   <li key={`${item.appKey}-${item.href}`}>
@@ -1318,7 +1324,7 @@ export function LiquidGlassExpandableSidebar({
 
           <p role="status" className={hasResults ? "gn-sr-only" : "gn-sidebar-empty"}>
             {!hasResults && (query ? emptySearchText : emptyText)}
-            {hasResults && query && "Matching pages shown."}
+            {hasResults && query && matchingPagesLabel}
           </p>
         </div>
 

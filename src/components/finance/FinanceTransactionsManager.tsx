@@ -22,6 +22,8 @@ import {
   PaymentStatusBadge,
 } from "@/components/kit/confirm-dialog";
 import { GlassSelect } from "@/components/kit/glass-select";
+import { CollapsibleFilterPanel } from "@/components/kit/collapsible-filter";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 interface AccountOption {
   id: string;
@@ -131,6 +133,7 @@ export function FinanceTransactionsManager({
   };
 }) {
   const router = useRouter();
+  const { tx } = usePreferences();
   const [showForm, setShowForm] = useState(false);
   const [type, setType] = useState("expense");
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
@@ -604,119 +607,128 @@ export function FinanceTransactionsManager({
         </form>
       )}
 
-      {/* Specific Filters Bar */}
-      <div className="bg-card rounded-xl border border-border p-3.5 space-y-2.5">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-          <Filter className="h-3.5 w-3.5" />
-          Filter Spesifik Transaksi
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-center text-xs">
-          <div className="relative lg:col-span-2">
-            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-3" />
-            <input
-              placeholder="Cari kode, kategori, pihak, deskripsi..."
-              value={fSearch}
-              onChange={(e) => setFSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") applyFiltersToUrl();
+      {/* Collapsible Specific Filters Bar */}
+      <CollapsibleFilterPanel
+        label={tx("Filter Transaksi", "Transaction Filters")}
+        activeCount={
+          (fSearch.trim() ? 1 : 0) +
+          (fType !== "ALL" ? 1 : 0) +
+          (fAccountId !== "ALL" ? 1 : 0) +
+          (fStatus !== "ALL" ? 1 : 0) +
+          (fDateFrom ? 1 : 0) +
+          (fDateTo ? 1 : 0)
+        }
+        onClearAll={resetFilters}
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-center text-xs">
+            <div className="relative lg:col-span-2">
+              <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                placeholder={tx("Cari kode, kategori, pihak, deskripsi...", "Search code, category, counterparty, description...")}
+                value={fSearch}
+                onChange={(e) => setFSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") applyFiltersToUrl();
+                }}
+                className="w-full h-10 pl-8 pr-3 rounded-xl text-xs"
+              />
+            </div>
+
+            <select
+              value={fType}
+              onChange={(e) => {
+                setFType(e.target.value);
+                applyFiltersToUrl({ type: e.target.value });
               }}
-              className="w-full h-9 pl-8 pr-3 rounded-lg border border-input bg-background text-xs"
-            />
-          </div>
-
-          <select
-            value={fType}
-            onChange={(e) => {
-              setFType(e.target.value);
-              applyFiltersToUrl({ type: e.target.value });
-            }}
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-          >
-            <option value="ALL">Semua Tipe</option>
-            <option value="income">Income</option>
-            <option value="expense">Expense</option>
-            <option value="transfer">Transfer Account</option>
-            <option value="refund">Refund</option>
-            <option value="capital_injection">Tambah Modal</option>
-            <option value="prive">Prive</option>
-            <option value="supplier_payment">Pembayaran AP</option>
-            <option value="customer_receipt">Pelunasan AR</option>
-            <option value="reconciliation">Rekonsiliasi</option>
-          </select>
-
-          <select
-            value={fAccountId}
-            onChange={(e) => {
-              setFAccountId(e.target.value);
-              applyFiltersToUrl({ accountId: e.target.value });
-            }}
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-          >
-            <option value="ALL">Semua Akun Kas/Bank</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} ({a.code})
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={fStatus}
-            onChange={(e) => {
-              setFStatus(e.target.value);
-              applyFiltersToUrl({ status: e.target.value });
-            }}
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="approved">Approved</option>
-            <option value="pending">Pending</option>
-            <option value="rejected">Rejected</option>
-          </select>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => applyFiltersToUrl()}
-              className="flex-1 h-9 px-3 rounded-lg bg-primary text-primary-foreground font-medium hover:opacity-90"
+              className="h-10 rounded-xl px-2.5 text-xs"
             >
-              Terapkan
-            </button>
-            <button
-              type="button"
-              onClick={resetFilters}
-              title="Reset Filter"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-input bg-background text-muted-foreground hover:text-foreground"
+              <option value="ALL">{tx("Semua Tipe", "All Types")}</option>
+              <option value="income">{tx("Pemasukan", "Income")}</option>
+              <option value="expense">{tx("Pengeluaran", "Expense")}</option>
+              <option value="transfer">{tx("Transfer Akun", "Account Transfer")}</option>
+              <option value="refund">Refund</option>
+              <option value="capital_injection">{tx("Tambah Modal", "Capital Injection")}</option>
+              <option value="prive">{tx("Prive", "Owner Draw")}</option>
+              <option value="supplier_payment">{tx("Pembayaran AP", "AP Payment")}</option>
+              <option value="customer_receipt">{tx("Pelunasan AR", "AR Receipt")}</option>
+              <option value="reconciliation">{tx("Rekonsiliasi", "Reconciliation")}</option>
+            </select>
+
+            <select
+              value={fAccountId}
+              onChange={(e) => {
+                setFAccountId(e.target.value);
+                applyFiltersToUrl({ accountId: e.target.value });
+              }}
+              className="h-10 rounded-xl px-2.5 text-xs"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+              <option value="ALL">{tx("Semua Akun Kas/Bank", "All Cash/Bank Accounts")}</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.code})
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={fStatus}
+              onChange={(e) => {
+                setFStatus(e.target.value);
+                applyFiltersToUrl({ status: e.target.value });
+              }}
+              className="h-10 rounded-xl px-2.5 text-xs"
+            >
+              <option value="ALL">{tx("Semua Status", "All Statuses")}</option>
+              <option value="approved">{tx("Disetujui", "Approved")}</option>
+              <option value="pending">{tx("Menunggu", "Pending")}</option>
+              <option value="rejected">{tx("Ditolak", "Rejected")}</option>
+            </select>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => applyFiltersToUrl()}
+                className="flex-1 h-10 px-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90"
+              >
+                {tx("Terapkan", "Apply")}
+              </button>
+              <button
+                type="button"
+                onClick={resetFilters}
+                title={tx("Reset Filter", "Reset Filters")}
+                className="neu-btn h-10 w-10 inline-flex items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+            <div>
+              <span className="text-[11px] text-muted-foreground block mb-1">{tx("Dari Tanggal", "Start Date")}</span>
+              <DateInputDDMMYY
+                value={fDateFrom}
+                onChange={(v) => {
+                  setFDateFrom(v);
+                  applyFiltersToUrl({ dateFrom: v });
+                }}
+                className="h-10"
+              />
+            </div>
+            <div>
+              <span className="text-[11px] text-muted-foreground block mb-1">{tx("Sampai Tanggal", "End Date")}</span>
+              <DateInputDDMMYY
+                value={fDateTo}
+                onChange={(v) => {
+                  setFDateTo(v);
+                  applyFiltersToUrl({ dateTo: v });
+                }}
+                className="h-10"
+              />
+            </div>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
-          <div>
-            <span className="text-[11px] text-muted-foreground block mb-0.5">Dari Tanggal</span>
-            <DateInputDDMMYY
-              value={fDateFrom}
-              onChange={(v) => {
-                setFDateFrom(v);
-                applyFiltersToUrl({ dateFrom: v });
-              }}
-              className="h-9"
-            />
-          </div>
-          <div>
-            <span className="text-[11px] text-muted-foreground block mb-0.5">Sampai Tanggal</span>
-            <DateInputDDMMYY
-              value={fDateTo}
-              onChange={(v) => {
-                setFDateTo(v);
-                applyFiltersToUrl({ dateTo: v });
-              }}
-              className="h-9"
-            />
-          </div>
-        </div>
-      </div>
+      </CollapsibleFilterPanel>
 
       {/* Transactions Table — single-line Tanggal, Kode, Nominal, Status */}
       <div className="bg-card rounded-xl border border-border overflow-hidden">

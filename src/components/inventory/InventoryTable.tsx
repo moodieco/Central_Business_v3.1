@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, Download, Printer, Search } from "lucide-react";
 import type { InventoryItem } from "@/types/domain";
 import { sanitizeCsvCell } from "@/lib/core/format";
+import { CollapsibleFilterPanel } from "@/components/kit/collapsible-filter";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 type StockFilter = "all" | "ready" | "low" | "out";
 const PAGE_SIZE = 50;
@@ -16,6 +18,7 @@ function getStockStatus(qty: number, threshold: number): "ready" | "low" | "out"
 }
 
 export function InventoryTable({ items }: { items: InventoryItem[] }) {
+  const { tx } = usePreferences();
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [filter, setFilter] = useState<StockFilter>("all");
@@ -101,74 +104,85 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Inventory</h1>
+          <h1 className="text-2xl font-semibold text-foreground">{tx("Inventori", "Inventory")}</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {filter === "all" && groupedProducts.length > 0 && (
             <>
               <button
                 type="button"
                 onClick={() => setCollapsedProducts(new Set())}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="neu-btn rounded-xl px-3 py-2 text-xs font-medium text-foreground"
               >
-                Expand All
+                {tx("Buka Semua", "Expand All")}
               </button>
               <button
                 type="button"
                 onClick={() => setCollapsedProducts(new Set(groupedProducts.map((g) => g.productName)))}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="neu-btn rounded-xl px-3 py-2 text-xs font-medium text-foreground"
               >
-                Minimize All
+                {tx("Tutup Semua", "Collapse All")}
               </button>
             </>
           )}
           <button
             onClick={handleExportCsv}
             disabled={filtered.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="neu-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-foreground disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
-            Export CSV
+            {tx("Ekspor CSV", "Export CSV")}
           </button>
         </div>
       </div>
 
-      {/* Search & Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Cari SKU, nama produk, warna, atau size..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-        </div>
+      {/* Collapsible Search & Status Filter */}
+      <CollapsibleFilterPanel
+        activeCount={(query.trim() ? 1 : 0) + (filter !== "all" ? 1 : 0)}
+        onClearAll={() => {
+          setQuery("");
+          setFilter("all");
+        }}
+      >
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder={tx("Cari SKU, nama produk, warna, atau size...", "Search SKU, product name, color, or size...")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full h-10 rounded-xl pl-9 pr-3 text-sm"
+            />
+          </div>
 
-        <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1">
-          {(
-            [
-              { key: "all", label: "Semua" },
-              { key: "ready", label: "Ready" },
-              { key: "low", label: "Low Stock" },
-              { key: "out", label: "Habis" },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                filter === tab.key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          <div className="neu-inset flex items-center gap-1 rounded-xl p-1 overflow-x-auto">
+            {(
+              [
+                { key: "all", label: tx("Semua", "All") },
+                { key: "ready", label: tx("Tersedia", "Ready") },
+                { key: "low", label: tx("Menipis", "Low Stock") },
+                { key: "out", label: tx("Habis", "Out of Stock") },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  filter === tab.key
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </CollapsibleFilterPanel>
 
       {/* Filter === "all": Grouped per Product & SKU with Minimize/Expand */}
       {filter === "all" ? (

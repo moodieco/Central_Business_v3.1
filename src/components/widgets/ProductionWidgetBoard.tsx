@@ -26,6 +26,7 @@ import {
   type WidgetInstance,
 } from "@/lib/widgets/types";
 import { formatDate, formatIDR } from "@/lib/core/format";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 export interface ProductionWidgetBoardData {
   activeOrdersCount: number;
@@ -249,6 +250,8 @@ export function ProductionWidgetBoard({
   data: ProductionWidgetBoardData;
   initialLayout?: WidgetInstance[] | null;
 }) {
+  const { language, tx } = usePreferences();
+  const locale = language === "en" ? "en-US" : "id-ID";
   const trendData = useMemo(
     () =>
       data.periodTrend.length > 0
@@ -298,45 +301,51 @@ export function ProductionWidgetBoard({
           case "prod_fabric_available":
             return renderKpi(
               <Layers className="h-4 w-4 text-emerald-600" />,
-              data.fabricAvailable.toLocaleString("id-ID"),
-              `Total dibeli: ${data.totalFabricPurchased.toLocaleString("id-ID")}`
+              data.fabricAvailable.toLocaleString(locale),
+              tx(
+                `Total dibeli: ${data.totalFabricPurchased.toLocaleString(locale)}`,
+                `Total purchased: ${data.totalFabricPurchased.toLocaleString(locale)}`
+              )
             );
           case "prod_fabric_vendor":
             return renderKpi(
               <Truck className="h-4 w-4 text-amber-600" />,
-              data.fabricAtVendor.toLocaleString("id-ID"),
-              "Kain sedang berada di vendor"
+              data.fabricAtVendor.toLocaleString(locale),
+              tx("Kain sedang berada di vendor", "Fabric currently at vendors")
             );
           case "prod_wip":
             return renderKpi(
               <Clock className="h-4 w-4 text-blue-600" />,
-              `${data.inSewingUnits.toLocaleString("id-ID")} pcs`,
-              "Sedang proses penjahitan"
+              `${data.inSewingUnits.toLocaleString(locale)} pcs`,
+              tx("Sedang proses penjahitan", "Currently in sewing")
             );
           case "prod_completed":
             return renderKpi(
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />,
-              `${data.completedSewingUnits.toLocaleString("id-ID")} pcs`,
-              `Diterima Gudang: ${data.receivedWarehouseUnits.toLocaleString("id-ID")} pcs`
+              `${data.completedSewingUnits.toLocaleString(locale)} pcs`,
+              tx(
+                `Diterima Gudang: ${data.receivedWarehouseUnits.toLocaleString(locale)} pcs`,
+                `Received in Warehouse: ${data.receivedWarehouseUnits.toLocaleString(locale)} pcs`
+              )
             );
           case "prod_pending_receiving":
             return renderKpi(
               <PackageCheck className="h-4 w-4 text-amber-600" />,
-              `${data.unreturnedUnits.toLocaleString("id-ID")} pcs`,
-              "Belum diterima Warehouse"
+              `${data.unreturnedUnits.toLocaleString(locale)} pcs`,
+              tx("Belum diterima Warehouse", "Pending Warehouse receiving")
             );
           case "prod_delayed":
             return renderKpi(
               <AlertTriangle className="h-4 w-4 text-rose-600" />,
               data.delayedOrdersCount,
-              "Melewati target tanggal selesai",
+              tx("Melewati target tanggal selesai", "Past target completion date"),
               data.delayedOrdersCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground"
             );
           case "prod_cost":
             return renderKpi(
               <DollarSign className="h-4 w-4 text-emerald-600" />,
               formatIDR(data.totalProductionCost),
-              "Total biaya produksi aktual"
+              tx("Total biaya produksi aktual", "Total actual production cost")
             );
           case "prod_completion_rate": {
             return (
@@ -345,7 +354,10 @@ export function ProductionWidgetBoard({
                   <div>
                     <p className="text-sm font-semibold">{def.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      Selesai jahit vs diterima Warehouse per periode
+                      {tx(
+                        "Selesai jahit vs diterima Warehouse per periode",
+                        "Completed sewing vs Warehouse received by period"
+                      )}
                     </p>
                   </div>
                   <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -399,12 +411,12 @@ export function ProductionWidgetBoard({
                     <span className="text-sm font-semibold">{def.title}</span>
                   </div>
                   <Link href="/production/vendors" className="text-xs text-primary hover:underline">
-                    Detail Vendor
+                    {tx("Detail Vendor", "Vendor Details")}
                   </Link>
                 </div>
                 <div className="space-y-2 overflow-y-auto pr-1">
                   {rows.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-4 text-center">Belum ada data vendor</p>
+                    <p className="text-xs text-muted-foreground py-4 text-center">{tx("Belum ada data vendor", "No vendor data yet")}</p>
                   ) : (
                     rows.map((v) => (
                       <div
@@ -416,8 +428,8 @@ export function ProductionWidgetBoard({
                           <p className="text-muted-foreground">{v.totalJobs} PO · WIP {v.inProgress} pcs</p>
                         </div>
                         <div className="text-right tabular-nums">
-                          <p className="font-semibold text-emerald-600">{v.completed} selesai</p>
-                          <p className="text-muted-foreground">{v.unreturned} blm kembali</p>
+                          <p className="font-semibold text-emerald-600">{tx(`${v.completed} selesai`, `${v.completed} done`)}</p>
+                          <p className="text-muted-foreground">{tx(`${v.unreturned} blm kembali`, `${v.unreturned} pending`)}</p>
                         </div>
                       </div>
                     ))
@@ -437,12 +449,12 @@ export function ProductionWidgetBoard({
                     <span className="text-sm font-semibold">{def.title}</span>
                   </div>
                   <Link href="/production/orders" className="text-xs text-primary hover:underline">
-                    Semua Order
+                    {tx("Semua Order", "All Orders")}
                   </Link>
                 </div>
                 <div className="space-y-2 overflow-y-auto pr-1">
                   {events.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-4 text-center">Belum ada aktivitas produksi</p>
+                    <p className="text-xs text-muted-foreground py-4 text-center">{tx("Belum ada aktivitas produksi", "No production activity yet")}</p>
                   ) : (
                     events.map((ev) => (
                       <div
@@ -474,20 +486,24 @@ export function ProductionWidgetBoard({
                 <div>
                   <p className="text-xs font-semibold text-foreground">{def.title}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {totalOrders} pesanan · Total {totalOrdered.toLocaleString("id-ID")} pcs · Diterima{" "}
-                    <span className="text-emerald-600 font-semibold">{totalReceived.toLocaleString("id-ID")}</span> vs{" "}
-                    <span className="text-amber-600 font-semibold">{totalPending.toLocaleString("id-ID")}</span> belum diterima
+                    {tx(
+                      `${totalOrders} pesanan · Total ${totalOrdered.toLocaleString(locale)} pcs · Diterima `,
+                      `${totalOrders} orders · Total ${totalOrdered.toLocaleString(locale)} pcs · Received `
+                    )}
+                    <span className="text-emerald-600 font-semibold">{totalReceived.toLocaleString(locale)}</span> vs{" "}
+                    <span className="text-amber-600 font-semibold">{totalPending.toLocaleString(locale)}</span>{" "}
+                    {tx("belum diterima", "pending")}
                   </p>
                 </div>
                 {cmtRows.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-6 text-center">Belum ada produk aktif di CMT.</p>
+                  <p className="text-xs text-muted-foreground py-6 text-center">{tx("Belum ada produk aktif di CMT.", "No active CMT products.")}</p>
                 ) : (
                   <div className="space-y-3">
                     {totalOrdered > 0 && (
                       <BentoSegmentedBar
                         segments={[
-                          { label: `Diterima Warehouse (${totalReceived.toLocaleString("id-ID")})`, value: totalReceived, colorClass: "bg-emerald-500" },
-                          { label: `Belum Diterima (${totalPending.toLocaleString("id-ID")})`, value: totalPending, colorClass: "bg-amber-500" },
+                          { label: tx(`Diterima Warehouse (${totalReceived.toLocaleString(locale)})`, `Received (${totalReceived.toLocaleString(locale)})`), value: totalReceived, colorClass: "bg-emerald-500" },
+                          { label: tx(`Belum Diterima (${totalPending.toLocaleString(locale)})`, `Pending (${totalPending.toLocaleString(locale)})`), value: totalPending, colorClass: "bg-amber-500" },
                         ]}
                       />
                     )}
@@ -496,7 +512,7 @@ export function ProductionWidgetBoard({
                         label: `${r.label} (${r.orderCount} PO · ${r.receivedQty}/${r.orderedQty})`,
                         value: r.remainingQty,
                       }))}
-                      centerLabel="Di Vendor"
+                      centerLabel={tx("Di Vendor", "At Vendor")}
                     />
                   </div>
                 )}

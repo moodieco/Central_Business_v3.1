@@ -172,7 +172,7 @@ export function AppShell({
   platformContext,
   children,
 }: AppShellProps) {
-  const { t, palette } = usePreferences();
+  const { t, tx, palette } = usePreferences();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -526,11 +526,14 @@ export function AppShell({
       showCollapseButton={!isMobile}
       onCloseMobile={isMobile ? () => setMobileOpen(false) : undefined}
       focusSearchSignal={focusSearchSignal}
-      searchPlaceholder="Cari halaman semua apps..."
-      emptySearchText="Tidak ada halaman yang cocok."
-      emptyText="Belum ada halaman tersedia."
-      collapseLabel="Ciutkan navigasi"
-      expandLabel="Perluas navigasi"
+      searchPlaceholder={tx("Cari halaman semua apps...", "Search pages across apps...")}
+      emptySearchText={tx("Tidak ada halaman yang cocok.", "No matching pages.")}
+      emptyText={tx("Belum ada halaman tersedia.", "No pages available.")}
+      collapseLabel={tx("Ciutkan navigasi", "Collapse navigation")}
+      expandLabel={tx("Perluas navigasi", "Expand navigation")}
+      crossAppGroupLabel={tx("Semua Aplikasi", "All Apps")}
+      clearSearchLabel={tx("Hapus pencarian", "Clear search")}
+      matchingPagesLabel={tx("Halaman yang cocok ditampilkan.", "Matching pages shown.")}
       selectionLight={1.05}
       footerControls={renderFooterControls}
       renderAccount={renderAccount}
@@ -695,7 +698,7 @@ export function AppShell({
             type="button"
             onClick={() => setMobileOpen(true)}
             className="pointer-events-auto lg:hidden glass-card h-11 px-3.5 rounded-2xl inline-flex items-center gap-2 text-foreground active:shadow-neu-inset active:scale-[0.96] transition-all"
-            aria-label="Buka menu"
+            aria-label={tx("Buka menu", "Open menu")}
           >
             <Menu className="h-[18px] w-[18px]" />
             <span className="text-xs font-bold tracking-tight truncate max-w-[140px]">

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { formatDateTime } from "@/lib/core/format";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 export interface AuditLogEntry {
   id: string;
@@ -17,6 +18,7 @@ export interface AuditLogEntry {
 type SortKey = "created_at" | "app_key" | "user_name" | "action" | "entity_type";
 
 export function AuditLogsTable({ logs }: { logs: AuditLogEntry[] }) {
+  const { tx } = usePreferences();
   const [sortKey, setSortKey] = useState<SortKey>("created_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
@@ -51,11 +53,11 @@ export function AuditLogsTable({ logs }: { logs: AuditLogEntry[] }) {
           <tr>
             {(
               [
-                { key: "created_at", label: "Waktu" },
-                { key: "app_key", label: "Aplikasi" },
-                { key: "user_name", label: "User" },
-                { key: "action", label: "Aksi" },
-                { key: "entity_type", label: "Entitas" },
+                { key: "created_at", label: tx("Waktu", "Timestamp") },
+                { key: "app_key", label: tx("Aplikasi", "App") },
+                { key: "user_name", label: tx("User", "User") },
+                { key: "action", label: tx("Aksi", "Action") },
+                { key: "entity_type", label: tx("Entitas", "Entity") },
               ] as const
             ).map((col) => (
               <th key={col.key} className="text-center font-medium px-5 py-3">
@@ -75,7 +77,7 @@ export function AuditLogsTable({ logs }: { logs: AuditLogEntry[] }) {
           {sorted.length === 0 ? (
             <tr>
               <td colSpan={5} className="px-5 py-10 text-center text-muted-foreground">
-                Belum ada audit log tercatat.
+                {tx("Belum ada audit log tercatat.", "No audit logs recorded yet.")}
               </td>
             </tr>
           ) : (

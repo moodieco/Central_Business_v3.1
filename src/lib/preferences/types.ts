@@ -9,7 +9,7 @@ export interface UserPreferences {
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
-  palette: "pastel",
+  palette: "mono",
   theme_mode: "system",
   language: "id",
 };

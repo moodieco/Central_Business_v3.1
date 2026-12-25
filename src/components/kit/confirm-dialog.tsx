@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { formatDate } from "@/lib/core/format";
 import { cn } from "@/lib/utils";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 export function PaymentStatusBadge({
   status,
@@ -54,11 +55,11 @@ export function PaymentStatusBadge({
 
 export function ConfirmActionDialog({
   open,
-  title = "Konfirmasi Tindakan",
+  title,
   description,
   details,
-  confirmLabel = "Ya, Lanjutkan (Y)",
-  cancelLabel = "Tidak / Batal (N)",
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   loading = false,
   onConfirm,
@@ -75,6 +76,10 @@ export function ConfirmActionDialog({
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }) {
+  const { tx } = usePreferences();
+  const resolvedTitle = title ?? tx("Konfirmasi Tindakan", "Confirm Action");
+  const resolvedConfirm = confirmLabel ?? tx("Ya, Lanjutkan (Y)", "Yes, Continue (Y)");
+  const resolvedCancel = cancelLabel ?? tx("Tidak / Batal (N)", "Cancel (N)");
   const cancelRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -118,7 +123,7 @@ export function ConfirmActionDialog({
                 id="confirm-action-title"
                 className="text-sm font-bold text-foreground"
               >
-                {title}
+                {resolvedTitle}
               </h3>
               <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                 {description}
@@ -130,7 +135,7 @@ export function ConfirmActionDialog({
             disabled={loading}
             onClick={onCancel}
             className="neu-btn h-8 w-8 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40 shrink-0"
-            aria-label="Tutup"
+            aria-label={tx("Tutup", "Close")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -147,8 +152,10 @@ export function ConfirmActionDialog({
         )}
 
         <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-amber-500/25 backdrop-blur-sm rounded-xl px-3.5 py-2">
-          Are you sure? Tindakan ini memengaruhi data operasional/keuangan dan
-          mencegah klik ganda.
+          {tx(
+            "Apakah Anda yakin? Tindakan ini memengaruhi data operasional/keuangan dan mencegah klik ganda.",
+            "Are you sure? This action affects operational/financial records and prevents duplicate submissions."
+          )}
         </p>
 
         <div className="flex items-center justify-end gap-2.5 pt-1">
@@ -159,7 +166,7 @@ export function ConfirmActionDialog({
             onClick={onCancel}
             className="neu-btn px-4 py-2 rounded-xl text-xs font-semibold text-foreground disabled:opacity-50"
           >
-            {cancelLabel}
+            {resolvedCancel}
           </button>
           <button
             type="button"
@@ -172,7 +179,7 @@ export function ConfirmActionDialog({
                 : "bg-primary text-primary-foreground"
             )}
           >
-            {loading ? "Memproses..." : confirmLabel}
+            {loading ? tx("Memproses...", "Processing...") : resolvedConfirm}
           </button>
         </div>
       </div>
@@ -180,35 +187,24 @@ export function ConfirmActionDialog({
   );
 }
 
-const MONTH_NAMES = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
+const MONTH_NAMES_ID = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
-const MONTH_SHORT = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
+const MONTH_NAMES_EN = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
 ];
-const DAY_HEADERS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const MONTH_SHORT_ID = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+const MONTH_SHORT_EN = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const DAY_HEADERS_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const DAY_HEADERS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function parseIsoDate(val: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(val || "");
@@ -303,6 +299,10 @@ export function DateInputDDMMYY({
   disabled?: boolean;
   placeholder?: string;
 }) {
+  const { language, tx } = usePreferences();
+  const MONTH_NAMES = language === "en" ? MONTH_NAMES_EN : MONTH_NAMES_ID;
+  const MONTH_SHORT = language === "en" ? MONTH_SHORT_EN : MONTH_SHORT_ID;
+  const DAY_HEADERS = language === "en" ? DAY_HEADERS_EN : DAY_HEADERS_ID;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -410,7 +410,7 @@ export function DateInputDDMMYY({
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="Pilih tanggal"
+      aria-label={tx("Pilih tanggal", "Select date")}
       className="glass-popover glass-pop-in w-[min(308px,calc(100vw-24px))] rounded-[24px] p-3.5 text-popover-foreground select-none"
       style={
         coords.isMobile
@@ -427,7 +427,7 @@ export function DateInputDDMMYY({
             else if (mode === "months") setViewYear((y) => y - 1);
             else setViewYear((y) => y - 12);
           }}
-          aria-label="Sebelumnya"
+          aria-label={tx("Sebelumnya", "Previous")}
           className="neu-btn h-8 w-8 rounded-xl inline-flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -457,7 +457,7 @@ export function DateInputDDMMYY({
             else if (mode === "months") setViewYear((y) => y + 1);
             else setViewYear((y) => y + 12);
           }}
-          aria-label="Berikutnya"
+          aria-label={tx("Berikutnya", "Next")}
           className="neu-btn h-8 w-8 rounded-xl inline-flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0"
         >
           <ChevronRight className="h-4 w-4" />
@@ -568,7 +568,7 @@ export function DateInputDDMMYY({
           onClick={() => commit(toIsoDate(today.year, today.month, today.day))}
           className="neu-btn px-3 py-1.5 rounded-xl text-[11px] font-semibold text-foreground"
         >
-          Hari Ini
+          {tx("Hari Ini", "Today")}
         </button>
         <div className="flex items-center gap-1.5">
           {effectiveVal && !required && (
@@ -577,7 +577,7 @@ export function DateInputDDMMYY({
               onClick={() => commit("")}
               className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
             >
-              Hapus
+              {tx("Hapus", "Clear")}
             </button>
           )}
           <button
@@ -585,7 +585,7 @@ export function DateInputDDMMYY({
             onClick={() => setOpen(false)}
             className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
           >
-            Tutup
+            {tx("Tutup", "Close")}
           </button>
         </div>
       </div>
@@ -662,6 +662,9 @@ export function MonthInputGlass({
   className?: string;
   disabled?: boolean;
 }) {
+  const { language, tx } = usePreferences();
+  const MONTH_NAMES = language === "en" ? MONTH_NAMES_EN : MONTH_NAMES_ID;
+  const MONTH_SHORT = language === "en" ? MONTH_SHORT_EN : MONTH_SHORT_ID;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -704,7 +707,7 @@ export function MonthInputGlass({
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="Pilih bulan"
+      aria-label={tx("Pilih bulan", "Select month")}
       className="glass-popover glass-pop-in w-[min(276px,calc(100vw-24px))] rounded-[24px] p-3.5 text-popover-foreground select-none"
       style={
         coords.isMobile
@@ -717,7 +720,7 @@ export function MonthInputGlass({
           type="button"
           onClick={() => setViewYear((y) => y - 1)}
           className="neu-btn h-8 w-8 rounded-xl inline-flex items-center justify-center text-muted-foreground hover:text-foreground"
-          aria-label="Tahun sebelumnya"
+          aria-label={tx("Tahun sebelumnya", "Previous year")}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -728,7 +731,7 @@ export function MonthInputGlass({
           type="button"
           onClick={() => setViewYear((y) => y + 1)}
           className="neu-btn h-8 w-8 rounded-xl inline-flex items-center justify-center text-muted-foreground hover:text-foreground"
-          aria-label="Tahun berikutnya"
+          aria-label={tx("Tahun berikutnya", "Next year")}
         >
           <ChevronRight className="h-4 w-4" />
         </button>

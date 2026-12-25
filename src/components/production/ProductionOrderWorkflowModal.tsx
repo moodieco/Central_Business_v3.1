@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   FileText,
+  History,
   Lock,
-  PackageCheck,
   Plus,
   Scissors,
   Shirt,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmActionDialog, DateInputDDMMYY } from "@/components/kit/confirm-dialog";
 import { MotionModal } from "@/components/motion/MotionPrimitives";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 import {
   SuratJalanPreviewModal,
   type SuratJalanDoc,
@@ -157,7 +159,7 @@ interface VendorDraftBlock {
 
 interface Props {
   order: PoRow;
-  initialTab?: "cutting" | "cmt" | "receiving" | "surat-jalan";
+  initialTab?: "cutting" | "cmt" | "receiving" | "surat-jalan" | "logs";
   vendors: VendorOpt[];
   fabrics: FabricOpt[];
   onClose: () => void;
@@ -204,7 +206,8 @@ export function ProductionOrderWorkflowModal({
   onClose,
   onRefresh,
 }: Props) {
-  const [tab, setTab] = useState<"cutting" | "cmt" | "receiving" | "surat-jalan">(initialTab);
+  const { tx } = usePreferences();
+  const [tab, setTab] = useState<"cutting" | "cmt" | "receiving" | "surat-jalan" | "logs">(initialTab);
   const [dispatches, setDispatches] = useState<DispatchRow[]>([]);
   const [cutVerifs, setCutVerifs] = useState<CutVerificationRow[]>([]);
   const [deliveryOrders, setDeliveryOrders] = useState<SuratJalanDoc[]>([]);
@@ -694,60 +697,85 @@ export function ProductionOrderWorkflowModal({
   }
 
   const confirmDialogMeta = useMemo(() => {
-    if (!confirmReq) return { title: "", desc: "", label: "Ya, Lanjutkan" };
+    if (!confirmReq) return { title: "", desc: "", label: tx("Ya, Lanjutkan", "Yes, Continue") };
     if (confirmReq.kind === "cut_sj") {
       return {
-        title: "Terbitkan Surat Jalan Pemotong?",
-        desc: `Buat dokumen Surat Jalan pengiriman ${cutDispForm.qty_sent} roll kain ke vendor pemotong?`,
-        label: "Ya, Buat Surat Jalan",
+        title: tx("Terbitkan Surat Jalan Pemotong?", "Issue Cutter Delivery Note?"),
+        desc: tx(
+          `Buat dokumen Surat Jalan pengiriman ${cutDispForm.qty_sent} roll kain ke vendor pemotong?`,
+          `Create a delivery note sending ${cutDispForm.qty_sent} fabric rolls to the cutting vendor?`
+        ),
+        label: tx("Ya, Buat Surat Jalan", "Yes, Issue Delivery Note"),
       };
     }
     if (confirmReq.kind === "verify_dispatch") {
       return {
-        title: `Verifikasi Penerimaan ${confirmReq.dispatchNo}?`,
-        desc: "Pengiriman dan Surat Jalan akan ditandai TERVERIFIKASI.",
-        label: "Ya, Verifikasi",
+        title: tx(`Verifikasi Penerimaan ${confirmReq.dispatchNo}?`, `Verify Dispatch ${confirmReq.dispatchNo}?`),
+        desc: tx(
+          "Pengiriman dan Surat Jalan akan ditandai TERVERIFIKASI.",
+          "This dispatch and delivery note will be marked VERIFIED."
+        ),
+        label: tx("Ya, Verifikasi", "Yes, Verify"),
       };
     }
     if (confirmReq.kind === "save_cutting") {
       return {
-        title: confirmReq.finalize ? "Selesaikan & Kunci Pemotongan?" : "Simpan Hasil Cutting?",
+        title: confirmReq.finalize
+          ? tx("Selesaikan & Kunci Pemotongan?", "Complete & Lock Cutting?")
+          : tx("Simpan Hasil Cutting?", "Save Cutting Output?"),
         desc: confirmReq.finalize
-          ? "Setelah dikunci, hasil cutting menjadi acuan pembagian bebas ke vendor penjahitan di tab berikutnya."
-          : "Simpan update hasil potong per SKU saat ini.",
-        label: confirmReq.finalize ? "Ya, Selesaikan & Kunci" : "Ya, Simpan Update",
+          ? tx(
+              "Setelah dikunci, hasil cutting menjadi acuan pembagian bebas ke vendor penjahitan di langkah berikutnya.",
+              "Once locked, cutting results become the baseline for vendor sewing allocation in the next step."
+            )
+          : tx("Simpan update hasil potong per SKU saat ini.", "Save the current cutting output per SKU."),
+        label: confirmReq.finalize
+          ? tx("Ya, Selesaikan & Kunci", "Yes, Complete & Lock")
+          : tx("Ya, Simpan Update", "Yes, Save Update"),
       };
     }
     return {
       title: confirmReq.issueSj
-        ? "Simpan Alokasi & Terbitkan Surat Jalan?"
-        : "Simpan Alokasi Vendor Penjahitan?",
+        ? tx("Simpan Alokasi & Terbitkan Surat Jalan?", "Save Allocations & Issue Delivery Note?")
+        : tx("Simpan Alokasi Vendor Penjahitan?", "Save Sewing Vendor Allocations?"),
       desc: confirmReq.issueSj
-        ? `Tetapkan pembagian ${totalDraftAllocated}/${metrics.cutTotal} pcs ke vendor jahit dan terbitkan Surat Jalan untuk tambahan alokasi baru.`
-        : `Tetapkan pembagian ${totalDraftAllocated}/${metrics.cutTotal} pcs ke vendor jahit. Data langsung tersedia di Warehouse > Stock In.`,
-      label: confirmReq.issueSj ? "Ya, Simpan & Terbitkan SJ" : "Ya, Simpan Alokasi",
+        ? tx(
+            `Tetapkan pembagian ${totalDraftAllocated}/${metrics.cutTotal} pcs ke vendor jahit dan terbitkan Surat Jalan untuk tambahan alokasi baru.`,
+            `Assign ${totalDraftAllocated}/${metrics.cutTotal} pcs to sewing vendors and issue delivery notes for new allocations.`
+          )
+        : tx(
+            `Tetapkan pembagian ${totalDraftAllocated}/${metrics.cutTotal} pcs ke vendor jahit. Data langsung tersedia di Warehouse > Stock In.`,
+            `Assign ${totalDraftAllocated}/${metrics.cutTotal} pcs to sewing vendors. Immediately available in Warehouse > Stock In.`
+          ),
+      label: confirmReq.issueSj
+        ? tx("Ya, Simpan & Terbitkan SJ", "Yes, Save & Issue DN")
+        : tx("Ya, Simpan Alokasi", "Yes, Save Allocations"),
     };
-  }, [confirmReq, cutDispForm.qty_sent, totalDraftAllocated, metrics.cutTotal]);
+  }, [confirmReq, cutDispForm.qty_sent, totalDraftAllocated, metrics.cutTotal, tx]);
 
-  const tabDefs = [
-    { id: "cutting" as const, label: "1. Pemotongan", icon: Scissors, done: isCuttingLocked },
+  const processSteps = [
+    {
+      id: "cutting" as const,
+      number: 1,
+      title: tx("Pemotongan", "Cutting"),
+      desc: isCuttingLocked
+        ? tx(`${metrics.cutTotal} pcs selesai`, `${metrics.cutTotal} pcs completed`)
+        : tx("Potong & verifikasi", "Cut & verify output"),
+      done: isCuttingLocked,
+    },
     {
       id: "cmt" as const,
-      label: `2. Penjahitan & Vendor (${metrics.allocatedTotal}/${metrics.cutTotal})`,
-      icon: Shirt,
+      number: 2,
+      title: tx("Penjahitan & Vendor", "Sewing & Vendors"),
+      desc: `${metrics.allocatedTotal}/${metrics.cutTotal} pcs`,
       done: isSewingFullyComplete,
     },
     {
       id: "receiving" as const,
-      label: `3. Penerimaan (${metrics.goodTotal}/${metrics.denom})`,
-      icon: PackageCheck,
+      number: 3,
+      title: tx("Penerimaan", "Receiving"),
+      desc: `${metrics.goodTotal}/${metrics.denom} pcs`,
       done: isReceivingComplete,
-    },
-    {
-      id: "surat-jalan" as const,
-      label: `4. Surat Jalan (${deliveryOrders.length})`,
-      icon: FileText,
-      done: allSjVerified,
     },
   ];
 
@@ -755,77 +783,148 @@ export function ProductionOrderWorkflowModal({
     (s, it) => s + Math.max(0, Number(cutResult.skuCutQty[it.id] || 0)),
     0
   );
+  const eventsCount = (order.production_order_events ?? []).length;
 
   return (
     <MotionModal open onClose={onClose} maxWidthClass="max-w-5xl">
       <div className="flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border bg-muted/30">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold font-mono">{order.po_number}</h2>
               <Badge variant="outline">{order.status}</Badge>
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                 <span>
-                  Roll: <strong className="text-foreground">{metrics.rollTotal}</strong>
+                  {tx("Roll:", "Rolls:")} <strong className="text-foreground">{metrics.rollTotal}</strong>
                 </span>
                 <span>·</span>
                 <span>
-                  Cutting: <strong className="text-amber-600 dark:text-amber-400">{metrics.cutTotal} pcs</strong>
+                  {tx("Cutting:", "Cutting:")} <strong className="text-amber-600 dark:text-amber-400">{metrics.cutTotal} pcs</strong>
                 </span>
                 <span>·</span>
                 <span>
-                  Dialokasi: <strong className="text-sky-600 dark:text-sky-400">{metrics.allocatedTotal}/{metrics.cutTotal} pcs</strong>
+                  {tx("Dialokasi:", "Allocated:")} <strong className="text-sky-600 dark:text-sky-400">{metrics.allocatedTotal}/{metrics.cutTotal} pcs</strong>
                 </span>
                 <span>·</span>
                 <span>
-                  Warehouse: <strong className="text-emerald-600 dark:text-emerald-400">{metrics.goodTotal}/{metrics.denom} pcs</strong>
+                  {tx("Warehouse:", "Warehouse:")} <strong className="text-emerald-600 dark:text-emerald-400">{metrics.goodTotal}/{metrics.denom} pcs</strong>
                 </span>
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Tgl: {formatDate(order.order_date)} · Kain: <strong className="text-foreground">{fabricLabel}</strong> · Pemotong:{" "}
-              <strong className="text-foreground">{order.cutter_vendor?.name ?? "-"}</strong> · Jahit:{" "}
+              {tx("Tgl:", "Date:")} {formatDate(order.order_date)} · {tx("Kain:", "Fabric:")} <strong className="text-foreground">{fabricLabel}</strong> · {tx("Pemotong:", "Cutter:")}{" "}
+              <strong className="text-foreground">{order.cutter_vendor?.name ?? "-"}</strong> · {tx("Jahit:", "Sewing:")}{" "}
               <strong className="text-foreground">
-                {uniqueSewingVendorNames.length > 0 ? uniqueSewingVendorNames.join(", ") : "Belum dipilih"}
+                {uniqueSewingVendorNames.length > 0 ? uniqueSewingVendorNames.join(", ") : tx("Belum dipilih", "Unassigned")}
               </strong>
             </p>
           </div>
-          <Button size="sm" variant="ghost" onClick={onClose}>
+          <Button size="sm" variant="ghost" onClick={onClose} aria-label={tx("Tutup", "Close")}>
             <X className="h-4 w-4" />
           </Button>
         </div>
 
-        {/* Step Tabs */}
-        <div className="flex flex-wrap gap-1.5 px-5 py-2.5 border-b border-border bg-background text-xs">
-          {tabDefs.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setTab(t.id);
-                  setError(null);
-                  setMsg(null);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium border transition-colors ${
-                  t.done
-                    ? active
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/25"
-                    : active
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-muted/50 text-muted-foreground border-transparent hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t.label}
-                {t.done && <CheckCircle2 className="h-3.5 w-3.5" />}
-              </button>
-            );
-          })}
+        {/* Full-Width Horizontal Numbered Process Stepper (3 steps ONLY, zero dead right space) */}
+        <div className="px-5 py-3.5 border-b border-border bg-background space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center w-full gap-2.5 sm:gap-0">
+            {processSteps.map((step, idx) => {
+              const active = tab === step.id;
+              const prevDone = idx > 0 ? processSteps[idx - 1].done : false;
+              return (
+                <div
+                  key={step.id}
+                  className={idx < processSteps.length - 1 ? "flex items-center sm:flex-1 min-w-0" : "flex items-center shrink-0"}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab(step.id);
+                      setError(null);
+                      setMsg(null);
+                    }}
+                    className={`group flex items-center gap-2.5 text-left rounded-xl px-1.5 py-1 -mx-1.5 -my-1 transition-all shrink-0 ${
+                      active ? "bg-muted/45" : "hover:bg-muted/30"
+                    }`}
+                  >
+                    <span
+                      className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold tabular-nums shrink-0 transition-all ${
+                        step.done
+                          ? "bg-emerald-500 text-white shadow-sm"
+                          : active
+                          ? "bg-foreground text-background shadow-sm"
+                          : "bg-muted text-muted-foreground border border-border group-hover:border-foreground/30 group-hover:text-foreground"
+                      }`}
+                    >
+                      {step.done ? <Check className="h-4 w-4 stroke-[2.5]" /> : step.number}
+                    </span>
+                    <span className="flex flex-col leading-tight">
+                      <span
+                        className={`text-xs sm:text-[13px] font-bold whitespace-nowrap ${
+                          active || step.done ? "text-foreground" : "text-foreground/80 group-hover:text-foreground"
+                        }`}
+                      >
+                        {step.title}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                        {step.desc}
+                      </span>
+                    </span>
+                  </button>
+
+                  {idx < processSteps.length - 1 && (
+                    <div
+                      aria-hidden="true"
+                      className={`hidden sm:block flex-1 h-px mx-4 min-w-[24px] transition-colors ${
+                        step.done || prevDone ? "bg-emerald-500/60" : "bg-border"
+                      }`}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Separate Action Buttons for Delivery Notes (Surat Jalan) & Production Logs (Log Produksi) */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2.5 border-t border-border/60">
+            <button
+              type="button"
+              onClick={() => {
+                setTab("surat-jalan");
+                setError(null);
+                setMsg(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                tab === "surat-jalan"
+                  ? "bg-foreground text-background border-foreground shadow-sm"
+                  : allSjVerified
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/20"
+                  : "neu-btn border-border/70 text-foreground hover:bg-muted/60"
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>{tx("Surat Jalan", "Delivery Notes")}</span>
+              <span className="tabular-nums opacity-80">({deliveryOrders.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab("logs");
+                setError(null);
+                setMsg(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                tab === "logs"
+                  ? "bg-foreground text-background border-foreground shadow-sm"
+                  : "neu-btn border-border/70 text-foreground hover:bg-muted/60"
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              <span>{tx("Log Produksi", "Production Log")}</span>
+              <span className="tabular-nums opacity-80">({eventsCount})</span>
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -1847,35 +1946,47 @@ export function ProductionOrderWorkflowModal({
             </div>
           )}
 
-          {/* TAB 4: SURAT JALAN & TIMELINE */}
+          {/* SEPARATE VIEW: SURAT JALAN (Delivery Notes) */}
           {tab === "surat-jalan" && (
             <div className="space-y-4">
               {allSjVerified && (
                 <div className="p-3 rounded-xl border border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-1.5 font-semibold">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  Semua dokumen Surat Jalan ({deliveryOrders.length}) untuk PO ini telah terverifikasi.
+                  {tx(
+                    `Semua dokumen Surat Jalan (${deliveryOrders.length}) untuk PO ini telah terverifikasi.`,
+                    `All delivery notes (${deliveryOrders.length}) for this PO have been verified.`
+                  )}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="space-y-2">
-                  <h3 className="font-semibold text-sm">Dokumen Surat Jalan ({deliveryOrders.length})</h3>
-                  {deliveryOrders.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      Belum ada Surat Jalan untuk PO ini.
-                    </p>
-                  ) : (
-                    deliveryOrders.map((doc) => (
+              <div className="space-y-2.5">
+                <h3 className="font-semibold text-sm flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  {tx(
+                    `Dokumen Surat Jalan (${deliveryOrders.length})`,
+                    `Delivery Notes (${deliveryOrders.length})`
+                  )}
+                </h3>
+                {deliveryOrders.length === 0 ? (
+                  <div className="p-6 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
+                    {tx(
+                      "Belum ada Surat Jalan untuk PO ini.",
+                      "No delivery notes issued for this PO yet."
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {deliveryOrders.map((doc) => (
                       <div
                         key={doc.id}
-                        className={`p-3 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                        className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
                           doc.verification_status === "VERIFIED"
                             ? "border-emerald-500/40 bg-emerald-500/5"
                             : "border-border bg-muted/20"
                         }`}
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono font-bold text-sm">{doc.sj_number}</span>
                             <Badge
                               variant={doc.verification_status === "VERIFIED" ? "default" : "secondary"}
@@ -1888,33 +1999,56 @@ export function ProductionOrderWorkflowModal({
                               {doc.verification_status ?? doc.status}
                             </Badge>
                           </div>
-                          <p className="text-muted-foreground mt-0.5">
+                          <p className="text-muted-foreground mt-0.5 truncate">
                             {doc.recipient_name} · {formatDate(doc.issue_date)}
                           </p>
                         </div>
                         <Button size="sm" variant="outline" onClick={() => setPreviewSj(doc)}>
-                          Preview / Cetak A4
+                          {tx("Preview / Cetak A4", "Preview / Print A4")}
                         </Button>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <h3 className="font-semibold text-sm">Timeline Progres Produksi</h3>
-                  <div className="space-y-2 border-l-2 border-border pl-3">
-                    {(order.production_order_events ?? []).map((ev) => (
-                      <div key={ev.id} className="text-xs">
-                        <p className="font-medium text-foreground">{ev.event_label}</p>
-                        <p className="text-muted-foreground">
-                          {formatDateTime(ev.created_at)} · {ev.profiles?.full_name ?? "Sistem"}
-                          {ev.notes ? ` — ${ev.notes}` : ""}
-                        </p>
                       </div>
                     ))}
                   </div>
-                </div>
+                )}
               </div>
+            </div>
+          )}
+
+          {/* SEPARATE VIEW: LOG PRODUKSI (Production Event Timeline) */}
+          {tab === "logs" && (
+            <div className="space-y-3">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
+                <History className="h-4 w-4 text-muted-foreground" />
+                {tx(
+                  `Log Produksi (${eventsCount})`,
+                  `Production Log (${eventsCount})`
+                )}
+              </h3>
+              {eventsCount === 0 ? (
+                <div className="p-6 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
+                  {tx(
+                    "Belum ada riwayat aktivitas produksi untuk PO ini.",
+                    "No production activity recorded for this PO yet."
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3 border-l-2 border-border pl-4 py-1">
+                  {(order.production_order_events ?? []).map((ev) => (
+                    <div key={ev.id} className="relative text-xs">
+                      <span
+                        aria-hidden="true"
+                        className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-foreground/70 ring-4 ring-background"
+                      />
+                      <p className="font-semibold text-foreground">{ev.event_label}</p>
+                      <p className="text-muted-foreground mt-0.5">
+                        {formatDateTime(ev.created_at)} · {ev.profiles?.full_name ?? tx("Sistem", "System")}
+                        {ev.quantity ? ` · ${ev.quantity} pcs` : ""}
+                        {ev.notes ? ` — ${ev.notes}` : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
