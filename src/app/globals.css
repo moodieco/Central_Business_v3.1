@@ -1,0 +1,1326 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Central Business OS — Soft Bento Enterprise Design System
+ * Soft off-white & mint-neutral surfaces with per-application accent identity:
+ *   Warehouse: Pastel Yellow + Charcoal
+ *   Finance: Soft Mint + Emerald
+ *   Sales: Soft Coral + Pastel Yellow
+ *   Central Control: Mint + Charcoal + Soft Violet
+ */
+:root {
+  --background: 210 20% 97%;
+  --foreground: 220 18% 14%;
+  --page: 210 20% 97%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 220 18% 14%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 220 18% 14%;
+
+  --primary: 43 92% 50%;
+  --primary-foreground: 220 20% 13%;
+  --secondary: 210 18% 94%;
+  --secondary-foreground: 220 18% 18%;
+  --muted: 210 18% 95%;
+  --muted-foreground: 220 10% 46%;
+  --accent: 46 90% 92%;
+  --accent-foreground: 220 20% 18%;
+
+  --destructive: 0 74% 56%;
+  --destructive-foreground: 0 0% 98%;
+  --success: 158 64% 38%;
+  --success-foreground: 0 0% 98%;
+  --warning: 38 92% 48%;
+  --warning-foreground: 32 81% 18%;
+  --info: 210 82% 52%;
+  --info-foreground: 0 0% 98%;
+
+  --border: 216 16% 90%;
+  --input: 216 16% 87%;
+  --ring: 220 18% 22%;
+
+  /* Soft Mint-neutral Sidebar */
+  --sidebar: 156 24% 95%;
+  --sidebar-foreground: 220 18% 14%;
+  --sidebar-primary: 220 18% 16%;
+  --sidebar-primary-foreground: 0 0% 98%;
+  --sidebar-accent: 156 22% 89%;
+  --sidebar-accent-foreground: 220 18% 14%;
+  --sidebar-border: 156 16% 88%;
+
+  /* Soft Bento Pastel Tokens */
+  --bento-mint: 156 52% 92%;
+  --bento-yellow: 46 92% 90%;
+  --bento-blue: 210 86% 93%;
+  --bento-coral: 10 88% 93%;
+  --bento-violet: 262 72% 94%;
+
+  --surface-elevated: 0 0% 100%;
+  --surface-muted: 210 18% 94%;
+  --chart-1: 210 82% 58%;
+  --chart-2: 158 62% 46%;
+  --chart-3: 43 92% 52%;
+  --chart-4: 10 82% 60%;
+  --chart-5: 262 68% 58%;
+
+  --surface-shadow: 0 1px 2px rgb(15 23 42 / 0.03), 0 8px 24px -14px rgb(15 23 42 / 0.08);
+  --surface-shadow-raised: 0 2px 6px rgb(15 23 42 / 0.04), 0 18px 38px -16px rgb(15 23 42 / 0.16);
+
+  /* === Glass-Neumorphism Design Tokens (Light) === */
+  --ease-glass: cubic-bezier(0.16, 1, 0.3, 1);
+  --page-gradient: linear-gradient(135deg, #eef2ff 0%, #f1f5f9 36%, #ecfdf5 72%, #fffbeb 100%);
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.44);
+  --glass-bg-popover: rgba(255, 255, 255, 0.86);
+  --glass-border-light: rgba(255, 255, 255, 0.85);
+  --glass-border-dim: rgba(148, 163, 184, 0.28);
+  --glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), inset 1px 0 0 0 rgba(255, 255, 255, 0.65);
+
+  --neu-raised:
+    10px 12px 28px -10px rgba(15, 23, 42, 0.13),
+    -6px -6px 18px -4px rgba(255, 255, 255, 0.92),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  --neu-raised-hover:
+    14px 18px 34px -10px rgba(15, 23, 42, 0.18),
+    -8px -8px 22px -4px rgba(255, 255, 255, 0.98),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+  --neu-inset:
+    inset 3px 3px 7px rgba(15, 23, 42, 0.09),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.88);
+  --neu-inset-focus:
+    inset 2px 2px 5px rgba(15, 23, 42, 0.07),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.92),
+    0 0 0 3px hsl(var(--ring) / 0.22);
+
+  --neu-btn:
+    4px 5px 12px -2px rgba(15, 23, 42, 0.12),
+    -3px -3px 9px rgba(255, 255, 255, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --neu-btn-hover:
+    6px 8px 16px -3px rgba(15, 23, 42, 0.16),
+    -4px -4px 11px rgba(255, 255, 255, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --neu-btn-pressed:
+    inset 3px 3px 7px rgba(15, 23, 42, 0.16),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.72);
+
+  --neu-primary-shadow:
+    4px 6px 16px -3px hsl(var(--primary) / 0.42),
+    -2px -2px 8px rgba(255, 255, 255, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --neu-primary-active:
+    inset 3px 3px 8px rgba(15, 23, 42, 0.26),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.18);
+
+  --input-glass-bg: rgba(241, 245, 249, 0.62);
+  --orb-1: rgba(253, 224, 71, 0.42);
+  --orb-2: rgba(52, 211, 153, 0.34);
+  --orb-3: rgba(167, 139, 250, 0.34);
+  --orb-4: rgba(251, 146, 60, 0.26);
+}
+
+.dark {
+  --background: 220 14% 9%;
+  --foreground: 210 20% 94%;
+  --page: 220 14% 9%;
+
+  --card: 220 13% 12.5%;
+  --card-foreground: 210 20% 94%;
+  --popover: 220 13% 14%;
+  --popover-foreground: 210 20% 94%;
+
+  --primary: 45 92% 60%;
+  --primary-foreground: 220 20% 11%;
+  --secondary: 220 12% 17%;
+  --secondary-foreground: 210 18% 92%;
+  --muted: 220 12% 16%;
+  --muted-foreground: 220 10% 62%;
+  --accent: 45 45% 20%;
+  --accent-foreground: 46 90% 82%;
+
+  --destructive: 0 72% 62%;
+  --destructive-foreground: 0 0% 98%;
+  --success: 156 58% 54%;
+  --success-foreground: 156 60% 10%;
+  --warning: 42 90% 60%;
+  --warning-foreground: 38 60% 12%;
+  --info: 210 80% 64%;
+  --info-foreground: 210 60% 12%;
+
+  --border: 220 12% 20%;
+  --input: 220 12% 23%;
+  --ring: 45 92% 60%;
+
+  --sidebar: 220 15% 7.5%;
+  --sidebar-foreground: 210 20% 93%;
+  --sidebar-primary: 45 92% 60%;
+  --sidebar-primary-foreground: 220 20% 11%;
+  --sidebar-accent: 220 12% 14%;
+  --sidebar-accent-foreground: 210 20% 96%;
+  --sidebar-border: 220 12% 16%;
+
+  --bento-mint: 156 32% 18%;
+  --bento-yellow: 45 40% 19%;
+  --bento-blue: 210 38% 19%;
+  --bento-coral: 10 38% 19%;
+  --bento-violet: 262 34% 20%;
+
+  --surface-elevated: 220 13% 15%;
+  --surface-muted: 220 12% 14%;
+  --chart-1: 210 80% 66%;
+  --chart-2: 156 58% 56%;
+  --chart-3: 45 90% 62%;
+  --chart-4: 12 82% 66%;
+  --chart-5: 262 78% 72%;
+
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 26px -14px rgb(0 0 0 / 0.55);
+  --surface-shadow-raised: 0 4px 10px rgb(0 0 0 / 0.45), 0 20px 40px -16px rgb(0 0 0 / 0.72);
+
+  /* === Glass-Neumorphism Design Tokens (Dark Slate) === */
+  --page-gradient: linear-gradient(135deg, #0b1120 0%, #111827 42%, #0f172a 75%, #16182c 100%);
+  --glass-bg: rgba(20, 27, 42, 0.58);
+  --glass-bg-strong: rgba(22, 30, 46, 0.76);
+  --glass-bg-subtle: rgba(15, 23, 42, 0.42);
+  --glass-bg-popover: rgba(19, 26, 40, 0.88);
+  --glass-border-light: rgba(255, 255, 255, 0.16);
+  --glass-border-dim: rgba(255, 255, 255, 0.06);
+  --glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), inset 1px 0 0 0 rgba(255, 255, 255, 0.08);
+
+  --neu-raised:
+    10px 14px 30px -6px rgba(0, 0, 0, 0.58),
+    -4px -4px 14px -2px rgba(148, 163, 184, 0.07),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  --neu-raised-hover:
+    14px 18px 36px -6px rgba(0, 0, 0, 0.68),
+    -6px -6px 18px -2px rgba(148, 163, 184, 0.1),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+  --neu-inset:
+    inset 3px 3px 8px rgba(0, 0, 0, 0.52),
+    inset -2px -2px 6px rgba(148, 163, 184, 0.08);
+  --neu-inset-focus:
+    inset 2px 2px 6px rgba(0, 0, 0, 0.45),
+    inset -2px -2px 5px rgba(148, 163, 184, 0.1),
+    0 0 0 3px hsl(var(--ring) / 0.28);
+
+  --neu-btn:
+    4px 6px 14px -2px rgba(0, 0, 0, 0.52),
+    -2px -2px 8px rgba(148, 163, 184, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --neu-btn-hover:
+    6px 8px 18px -2px rgba(0, 0, 0, 0.64),
+    -3px -3px 10px rgba(148, 163, 184, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --neu-btn-pressed:
+    inset 3px 3px 8px rgba(0, 0, 0, 0.58),
+    inset -1px -1px 4px rgba(148, 163, 184, 0.07);
+
+  --neu-primary-shadow:
+    4px 6px 18px -2px hsl(var(--primary) / 0.36),
+    -2px -2px 8px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --neu-primary-active:
+    inset 3px 3px 8px rgba(0, 0, 0, 0.38),
+    inset -1px -1px 4px rgba(255, 255, 255, 0.14);
+
+  --input-glass-bg: rgba(11, 17, 32, 0.56);
+  --orb-1: rgba(250, 204, 21, 0.18);
+  --orb-2: rgba(16, 185, 129, 0.22);
+  --orb-3: rgba(139, 92, 246, 0.24);
+  --orb-4: rgba(56, 189, 248, 0.18);
+  color-scheme: dark;
+}
+
+/* ============================================================
+ * CORBEL-INSPIRED 4-PALETTE THEME ENGINE
+ * Palettes: pastel (default), mono, ocean, sage
+ * ============================================================ */
+
+/* 1. MONO PALETTE (#121212 / #FFFFFF / #E2E2DE / #A6A6A1) */
+[data-palette="mono"] {
+  --background: 60 6% 96%;
+  --foreground: 0 0% 7%;
+  --page: 60 6% 96%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 7%;
+  --primary: 0 0% 7%;
+  --primary-foreground: 0 0% 99%;
+  --secondary: 60 5% 91%;
+  --secondary-foreground: 0 0% 12%;
+  --muted: 60 6% 92%;
+  --muted-foreground: 60 2% 42%;
+  --accent: 60 7% 88%;
+  --accent-foreground: 0 0% 8%;
+  --border: 60 5% 87%;
+  --input: 60 5% 84%;
+  --ring: 0 0% 14%;
+  --sidebar: 60 6% 93%;
+  --sidebar-foreground: 0 0% 8%;
+  --sidebar-primary: 0 0% 7%;
+  --sidebar-primary-foreground: 0 0% 99%;
+  --sidebar-accent: 60 7% 87%;
+  --sidebar-accent-foreground: 0 0% 7%;
+  --sidebar-border: 60 6% 85%;
+  --bento-mint: 60 6% 91%;
+  --bento-yellow: 60 8% 89%;
+  --bento-blue: 60 4% 92%;
+  --bento-coral: 0 0% 91%;
+  --bento-violet: 60 5% 90%;
+  --surface-elevated: 0 0% 100%;
+  --surface-muted: 60 5% 91%;
+  --chart-1: 0 0% 12%;
+  --chart-2: 60 3% 38%;
+  --chart-3: 60 4% 58%;
+  --chart-4: 60 6% 74%;
+  --chart-5: 0 0% 25%;
+  --page-gradient: linear-gradient(135deg, #f4f4f1 0%, #ebebea 50%, #f6f6f4 100%);
+  --orb-1: rgba(161, 161, 170, 0.34);
+  --orb-2: rgba(212, 212, 216, 0.45);
+  --orb-3: rgba(113, 113, 122, 0.2);
+  --orb-4: rgba(228, 228, 231, 0.55);
+}
+.dark[data-palette="mono"] {
+  --background: 0 0% 7%;
+  --foreground: 60 6% 94%;
+  --page: 0 0% 7%;
+  --card: 0 0% 10.5%;
+  --card-foreground: 60 6% 94%;
+  --popover: 0 0% 12%;
+  --popover-foreground: 60 6% 94%;
+  --primary: 60 8% 92%;
+  --primary-foreground: 0 0% 7%;
+  --secondary: 0 0% 15%;
+  --secondary-foreground: 60 6% 90%;
+  --muted: 0 0% 14%;
+  --muted-foreground: 60 3% 62%;
+  --accent: 0 0% 18%;
+  --accent-foreground: 60 8% 92%;
+  --border: 0 0% 19%;
+  --input: 0 0% 22%;
+  --ring: 60 8% 86%;
+  --sidebar: 0 0% 5.5%;
+  --sidebar-foreground: 60 6% 92%;
+  --sidebar-primary: 60 8% 92%;
+  --sidebar-primary-foreground: 0 0% 7%;
+  --sidebar-accent: 0 0% 13%;
+  --sidebar-accent-foreground: 60 6% 95%;
+  --sidebar-border: 0 0% 15%;
+  --bento-mint: 0 0% 16%;
+  --bento-yellow: 60 4% 17%;
+  --bento-blue: 0 0% 15%;
+  --bento-coral: 0 0% 17%;
+  --bento-violet: 0 0% 16%;
+  --surface-elevated: 0 0% 13%;
+  --surface-muted: 0 0% 13%;
+  --chart-1: 60 8% 90%;
+  --chart-2: 60 4% 70%;
+  --chart-3: 60 3% 52%;
+  --chart-4: 0 0% 36%;
+  --chart-5: 60 6% 78%;
+  --page-gradient: linear-gradient(135deg, #0d0d0d 0%, #171717 52%, #111112 100%);
+  --glass-bg: rgba(24, 24, 26, 0.62);
+  --glass-bg-strong: rgba(28, 28, 30, 0.78);
+  --glass-bg-popover: rgba(24, 24, 26, 0.9);
+  --orb-1: rgba(228, 228, 231, 0.14);
+  --orb-2: rgba(161, 161, 170, 0.14);
+  --orb-3: rgba(113, 113, 122, 0.16);
+  --orb-4: rgba(255, 255, 255, 0.08);
+}
+
+/* 2. OCEAN PALETTE (#173F5F / #9FCBEF / #9FDCE0 / #8FC6D6) */
+[data-palette="ocean"] {
+  --background: 204 38% 96%;
+  --foreground: 207 60% 15%;
+  --page: 204 38% 96%;
+  --card: 0 0% 100%;
+  --card-foreground: 207 60% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 207 60% 15%;
+  --primary: 207 61% 23%;
+  --primary-foreground: 0 0% 99%;
+  --secondary: 204 36% 91%;
+  --secondary-foreground: 207 58% 18%;
+  --muted: 204 32% 93%;
+  --muted-foreground: 206 24% 43%;
+  --accent: 205 68% 88%;
+  --accent-foreground: 207 61% 20%;
+  --border: 204 28% 87%;
+  --input: 204 26% 84%;
+  --ring: 207 61% 28%;
+  --sidebar: 204 42% 93%;
+  --sidebar-foreground: 207 60% 16%;
+  --sidebar-primary: 207 61% 23%;
+  --sidebar-primary-foreground: 0 0% 99%;
+  --sidebar-accent: 204 45% 86%;
+  --sidebar-accent-foreground: 207 60% 15%;
+  --sidebar-border: 204 30% 85%;
+  --bento-mint: 184 52% 88%;
+  --bento-yellow: 204 68% 89%;
+  --bento-blue: 206 72% 88%;
+  --bento-coral: 194 48% 86%;
+  --bento-violet: 212 58% 90%;
+  --surface-elevated: 0 0% 100%;
+  --surface-muted: 204 32% 92%;
+  --chart-1: 207 61% 23%;
+  --chart-2: 206 70% 62%;
+  --chart-3: 184 52% 62%;
+  --chart-4: 194 46% 56%;
+  --chart-5: 210 50% 42%;
+  --page-gradient: linear-gradient(135deg, #e0f2fe 0%, #eff6ff 45%, #cffafe 100%);
+  --orb-1: rgba(56, 189, 248, 0.36);
+  --orb-2: rgba(45, 212, 191, 0.28);
+  --orb-3: rgba(96, 165, 250, 0.32);
+  --orb-4: rgba(125, 211, 252, 0.3);
+}
+.dark[data-palette="ocean"] {
+  --background: 209 48% 8%;
+  --foreground: 203 38% 94%;
+  --page: 209 48% 8%;
+  --card: 208 42% 11.5%;
+  --card-foreground: 203 38% 94%;
+  --popover: 208 42% 13%;
+  --popover-foreground: 203 38% 94%;
+  --primary: 205 74% 72%;
+  --primary-foreground: 208 56% 12%;
+  --secondary: 208 34% 16%;
+  --secondary-foreground: 203 32% 90%;
+  --muted: 208 32% 15%;
+  --muted-foreground: 203 22% 64%;
+  --accent: 207 42% 20%;
+  --accent-foreground: 203 68% 86%;
+  --border: 208 30% 19%;
+  --input: 208 28% 22%;
+  --ring: 205 74% 72%;
+  --sidebar: 209 52% 6.5%;
+  --sidebar-foreground: 203 36% 92%;
+  --sidebar-primary: 205 74% 72%;
+  --sidebar-primary-foreground: 208 56% 12%;
+  --sidebar-accent: 208 36% 14%;
+  --sidebar-accent-foreground: 203 40% 95%;
+  --sidebar-border: 208 32% 16%;
+  --bento-mint: 186 36% 18%;
+  --bento-yellow: 205 42% 19%;
+  --bento-blue: 208 44% 19%;
+  --bento-coral: 195 36% 18%;
+  --bento-violet: 212 38% 20%;
+  --surface-elevated: 208 40% 14%;
+  --surface-muted: 208 34% 14%;
+  --chart-1: 205 74% 72%;
+  --chart-2: 184 54% 66%;
+  --chart-3: 194 50% 62%;
+  --chart-4: 207 52% 48%;
+  --chart-5: 200 62% 76%;
+  --page-gradient: linear-gradient(135deg, #071929 0%, #0b243b 48%, #0a2a36 100%);
+  --glass-bg: rgba(13, 35, 56, 0.58);
+  --glass-bg-strong: rgba(15, 41, 64, 0.78);
+  --glass-bg-popover: rgba(12, 33, 52, 0.9);
+  --orb-1: rgba(56, 189, 248, 0.24);
+  --orb-2: rgba(45, 212, 191, 0.2);
+  --orb-3: rgba(96, 165, 250, 0.22);
+  --orb-4: rgba(14, 165, 233, 0.16);
+}
+
+/* 3. SAGE PALETTE (#234A3A / #BFE0C4 / #ECE2A8 / #E9C9A7) */
+[data-palette="sage"] {
+  --background: 132 18% 96%;
+  --foreground: 155 36% 16%;
+  --page: 132 18% 96%;
+  --card: 0 0% 100%;
+  --card-foreground: 155 36% 16%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 155 36% 16%;
+  --primary: 155 36% 21%;
+  --primary-foreground: 0 0% 99%;
+  --secondary: 130 18% 91%;
+  --secondary-foreground: 155 34% 18%;
+  --muted: 128 16% 93%;
+  --muted-foreground: 145 12% 42%;
+  --accent: 129 36% 86%;
+  --accent-foreground: 155 36% 18%;
+  --border: 130 14% 87%;
+  --input: 130 14% 84%;
+  --ring: 155 36% 25%;
+  --sidebar: 132 22% 93%;
+  --sidebar-foreground: 155 36% 16%;
+  --sidebar-primary: 155 36% 21%;
+  --sidebar-primary-foreground: 0 0% 99%;
+  --sidebar-accent: 130 24% 86%;
+  --sidebar-accent-foreground: 155 36% 15%;
+  --sidebar-border: 130 16% 85%;
+  --bento-mint: 129 36% 86%;
+  --bento-yellow: 51 64% 86%;
+  --bento-blue: 150 28% 88%;
+  --bento-coral: 31 60% 85%;
+  --bento-violet: 95 26% 88%;
+  --surface-elevated: 0 0% 100%;
+  --surface-muted: 130 16% 92%;
+  --chart-1: 155 36% 21%;
+  --chart-2: 129 38% 58%;
+  --chart-3: 51 60% 62%;
+  --chart-4: 31 56% 62%;
+  --chart-5: 145 28% 42%;
+  --page-gradient: linear-gradient(135deg, #ecf5ee 0%, #f5f5eb 50%, #faefe2 100%);
+  --orb-1: rgba(134, 239, 172, 0.34);
+  --orb-2: rgba(236, 226, 168, 0.44);
+  --orb-3: rgba(233, 201, 167, 0.36);
+  --orb-4: rgba(110, 231, 183, 0.24);
+}
+.dark[data-palette="sage"] {
+  --background: 154 24% 8%;
+  --foreground: 130 20% 93%;
+  --page: 154 24% 8%;
+  --card: 154 20% 11.5%;
+  --card-foreground: 130 20% 93%;
+  --popover: 154 20% 13%;
+  --popover-foreground: 130 20% 93%;
+  --primary: 129 38% 72%;
+  --primary-foreground: 155 42% 11%;
+  --secondary: 154 18% 16%;
+  --secondary-foreground: 130 18% 90%;
+  --muted: 154 16% 15%;
+  --muted-foreground: 135 12% 62%;
+  --accent: 152 24% 20%;
+  --accent-foreground: 129 40% 84%;
+  --border: 154 16% 19%;
+  --input: 154 16% 22%;
+  --ring: 129 38% 72%;
+  --sidebar: 155 26% 6.5%;
+  --sidebar-foreground: 130 18% 91%;
+  --sidebar-primary: 129 38% 72%;
+  --sidebar-primary-foreground: 155 42% 11%;
+  --sidebar-accent: 154 18% 14%;
+  --sidebar-accent-foreground: 130 20% 95%;
+  --sidebar-border: 154 16% 16%;
+  --bento-mint: 145 24% 18%;
+  --bento-yellow: 51 28% 19%;
+  --bento-blue: 154 22% 18%;
+  --bento-coral: 31 28% 19%;
+  --bento-violet: 120 18% 18%;
+  --surface-elevated: 154 20% 14%;
+  --surface-muted: 154 18% 14%;
+  --chart-1: 129 40% 72%;
+  --chart-2: 51 58% 68%;
+  --chart-3: 31 54% 68%;
+  --chart-4: 155 34% 46%;
+  --chart-5: 140 30% 58%;
+  --page-gradient: linear-gradient(135deg, #0b1812 0%, #10241b 52%, #191d14 100%);
+  --glass-bg: rgba(16, 33, 25, 0.6);
+  --glass-bg-strong: rgba(19, 39, 30, 0.78);
+  --glass-bg-popover: rgba(15, 31, 24, 0.9);
+  --orb-1: rgba(110, 231, 183, 0.2);
+  --orb-2: rgba(236, 226, 168, 0.16);
+  --orb-3: rgba(233, 201, 167, 0.14);
+  --orb-4: rgba(74, 222, 128, 0.14);
+}
+
+/* Per-application Soft Bento accent identity + harmonized orb glows */
+[data-palette="pastel"] [data-app="warehouse"],
+:root:not([data-palette]) [data-app="warehouse"] {
+  --primary: 43 92% 50%;
+  --primary-foreground: 220 20% 13%;
+  --ring: 43 92% 50%;
+  --accent: 46 90% 91%;
+  --accent-foreground: 220 20% 16%;
+  --sidebar-primary: 220 18% 16%;
+  --sidebar-primary-foreground: 46 92% 88%;
+  --orb-1: rgba(253, 224, 71, 0.44);
+  --orb-2: rgba(251, 191, 36, 0.28);
+  --orb-3: rgba(147, 197, 253, 0.34);
+  --orb-4: rgba(167, 243, 208, 0.28);
+}
+.dark[data-palette="pastel"] [data-app="warehouse"],
+.dark:not([data-palette]) [data-app="warehouse"] {
+  --primary: 45 92% 60%;
+  --primary-foreground: 220 20% 11%;
+  --ring: 45 92% 60%;
+  --accent: 45 45% 20%;
+  --accent-foreground: 46 92% 84%;
+  --sidebar-primary: 45 92% 60%;
+  --sidebar-primary-foreground: 220 20% 11%;
+  --orb-1: rgba(250, 204, 21, 0.2);
+  --orb-2: rgba(245, 158, 11, 0.16);
+  --orb-3: rgba(96, 165, 250, 0.18);
+  --orb-4: rgba(16, 185, 129, 0.14);
+}
+
+[data-palette="pastel"] [data-app="finance"],
+:root:not([data-palette]) [data-app="finance"] {
+  --primary: 158 72% 38%;
+  --primary-foreground: 0 0% 99%;
+  --ring: 158 72% 38%;
+  --accent: 156 54% 91%;
+  --accent-foreground: 158 78% 24%;
+  --sidebar-primary: 158 72% 38%;
+  --sidebar-primary-foreground: 0 0% 99%;
+  --orb-1: rgba(52, 211, 153, 0.38);
+  --orb-2: rgba(45, 212, 191, 0.3);
+  --orb-3: rgba(147, 197, 253, 0.32);
+  --orb-4: rgba(253, 230, 138, 0.28);
+}
+.dark[data-palette="pastel"] [data-app="finance"],
+.dark:not([data-palette]) [data-app="finance"] {
+  --primary: 158 62% 54%;
+  --primary-foreground: 158 60% 10%;
+  --ring: 158 62% 54%;
+  --accent: 158 38% 19%;
+  --accent-foreground: 158 64% 78%;
+  --sidebar-primary: 158 62% 54%;
+  --sidebar-primary-foreground: 158 60% 10%;
+  --orb-1: rgba(16, 185, 129, 0.24);
+  --orb-2: rgba(20, 184, 166, 0.2);
+  --orb-3: rgba(56, 189, 248, 0.16);
+  --orb-4: rgba(250, 204, 21, 0.1);
+}
+
+[data-palette="pastel"] [data-app="production"],
+:root:not([data-palette]) [data-app="production"] {
+  --primary: 10 82% 58%;
+  --primary-foreground: 0 0% 99%;
+  --ring: 10 82% 58%;
+  --accent: 12 88% 92%;
+  --accent-foreground: 10 72% 32%;
+  --sidebar-primary: 10 82% 58%;
+  --sidebar-primary-foreground: 0 0% 99%;
+  --orb-1: rgba(251, 113, 133, 0.36);
+  --orb-2: rgba(253, 186, 116, 0.36);
+  --orb-3: rgba(196, 181, 253, 0.28);
+  --orb-4: rgba(254, 240, 138, 0.28);
+}
+.dark[data-palette="pastel"] [data-app="production"],
+.dark:not([data-palette]) [data-app="production"] {
+  --primary: 12 86% 65%;
+  --primary-foreground: 12 40% 10%;
+  --ring: 12 86% 65%;
+  --accent: 12 42% 20%;
+  --accent-foreground: 12 86% 82%;
+  --sidebar-primary: 12 86% 65%;
+  --sidebar-primary-foreground: 12 40% 10%;
+  --orb-1: rgba(244, 63, 94, 0.22);
+  --orb-2: rgba(249, 115, 22, 0.18);
+  --orb-3: rgba(167, 139, 250, 0.16);
+  --orb-4: rgba(250, 204, 21, 0.1);
+}
+
+[data-palette="pastel"] [data-app="payroll"],
+:root:not([data-palette]) [data-app="payroll"] {
+  --orb-1: rgba(56, 189, 248, 0.38);
+  --orb-2: rgba(129, 140, 248, 0.3);
+  --orb-3: rgba(52, 211, 153, 0.28);
+  --orb-4: rgba(186, 230, 253, 0.36);
+}
+.dark[data-palette="pastel"] [data-app="payroll"],
+.dark:not([data-palette]) [data-app="payroll"] {
+  --orb-1: rgba(14, 165, 233, 0.24);
+  --orb-2: rgba(99, 102, 241, 0.2);
+  --orb-3: rgba(16, 185, 129, 0.16);
+  --orb-4: rgba(56, 189, 248, 0.14);
+}
+
+[data-palette="pastel"] [data-app="control"],
+:root:not([data-palette]) [data-app="control"] {
+  --primary: 262 68% 54%;
+  --primary-foreground: 0 0% 99%;
+  --ring: 262 68% 54%;
+  --accent: 262 68% 93%;
+  --accent-foreground: 262 64% 34%;
+  --sidebar-primary: 220 18% 16%;
+  --sidebar-primary-foreground: 262 80% 92%;
+  --orb-1: rgba(167, 139, 250, 0.4);
+  --orb-2: rgba(129, 140, 248, 0.3);
+  --orb-3: rgba(244, 114, 182, 0.26);
+  --orb-4: rgba(110, 231, 183, 0.26);
+}
+.dark[data-palette="pastel"] [data-app="control"],
+.dark:not([data-palette]) [data-app="control"] {
+  --primary: 262 82% 70%;
+  --primary-foreground: 262 40% 12%;
+  --ring: 262 82% 70%;
+  --accent: 262 38% 21%;
+  --accent-foreground: 262 82% 85%;
+  --sidebar-primary: 262 82% 70%;
+  --sidebar-primary-foreground: 262 40% 12%;
+  --orb-1: rgba(139, 92, 246, 0.26);
+  --orb-2: rgba(99, 102, 241, 0.2);
+  --orb-3: rgba(236, 72, 153, 0.16);
+  --orb-4: rgba(16, 185, 129, 0.14);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply text-foreground font-sans antialiased;
+    background: var(--page-gradient);
+    background-attachment: fixed;
+    font-feature-settings: "lnum" 1;
+    transition: background-color 320ms var(--ease-glass), color 240ms var(--ease-glass);
+  }
+
+  .font-mono,
+  time,
+  input[type="date"],
+  table td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Center table headers (row 1) and body cells by default across all apps;
+     multi-word columns explicitly apply text-left utility */
+  table thead th {
+    text-align: center;
+    vertical-align: middle;
+  }
+  table tbody td {
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  /* Recessed Glass-Neumorphism inputs (respects transparent inline inputs via :where) */
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(.bg-transparent):not([data-plain-input]),
+    select:not(.bg-transparent):not([data-plain-input]),
+    textarea:not(.bg-transparent):not([data-plain-input])
+  ) {
+    background-color: var(--input-glass-bg);
+    border-top-color: var(--glass-border-dim);
+    border-left-color: var(--glass-border-dim);
+    border-right-color: var(--glass-border-light);
+    border-bottom-color: var(--glass-border-light);
+    box-shadow: var(--neu-inset);
+    color: hsl(var(--foreground));
+    transition:
+      box-shadow 220ms var(--ease-glass),
+      border-color 220ms var(--ease-glass),
+      background-color 220ms var(--ease-glass);
+  }
+
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(.bg-transparent):not([data-plain-input]),
+    select:not(.bg-transparent):not([data-plain-input]),
+    textarea:not(.bg-transparent):not([data-plain-input])
+  ):focus {
+    outline: none;
+    box-shadow: var(--neu-inset-focus);
+    background-color: var(--glass-bg-strong);
+  }
+
+  /* Unified Liquid Glass Dropdown (<select> & <option>) across all apps */
+  select:not([data-plain-input]) {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-color: var(--input-glass-bg);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.72rem center;
+    background-size: 0.95rem 0.95rem;
+    padding-right: 2.3rem !important;
+    border-radius: 0.75rem;
+    border-width: 1px;
+    border-style: solid;
+    border-top-color: var(--glass-border-dim);
+    border-left-color: var(--glass-border-dim);
+    border-right-color: var(--glass-border-light);
+    border-bottom-color: var(--glass-border-light);
+    box-shadow: var(--neu-inset);
+    color: hsl(var(--foreground));
+    font-weight: 500;
+    cursor: pointer;
+    min-height: 2.375rem;
+    color-scheme: light;
+    transition:
+      box-shadow 200ms var(--ease-glass),
+      background-color 200ms var(--ease-glass),
+      border-color 200ms var(--ease-glass);
+  }
+
+  select:not([data-plain-input]):hover:not(:disabled) {
+    background-color: var(--glass-bg-strong);
+  }
+
+  select:not([data-plain-input]):focus {
+    outline: none;
+    background-color: var(--glass-bg-strong);
+    box-shadow: var(--neu-inset-focus);
+  }
+
+  select:not([data-plain-input]):disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .dark select:not([data-plain-input]) {
+    color-scheme: dark;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
+  select option,
+  select optgroup {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+    font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0.5rem 0.75rem;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form focus while keeping desktop crisp */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+/* ============================================================
+ * GLASS-NEUMORPHISM SURFACES & MICRO-INTERACTIONS
+ * ============================================================ */
+@layer components {
+  .glass-ambient-backdrop {
+    background: var(--page-gradient);
+    transition: background 480ms var(--ease-glass);
+  }
+
+  .glass-orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(72px);
+    will-change: transform;
+    opacity: 0.92;
+  }
+
+  .glass-orb-1 {
+    top: -12%;
+    left: -8%;
+    width: clamp(280px, 42vw, 560px);
+    height: clamp(280px, 42vw, 560px);
+    background: radial-gradient(circle at 40% 40%, var(--orb-1), transparent 70%);
+    animation: orb-float-1 22s ease-in-out infinite alternate;
+  }
+
+  .glass-orb-2 {
+    top: 8%;
+    right: -10%;
+    width: clamp(260px, 38vw, 520px);
+    height: clamp(260px, 38vw, 520px);
+    background: radial-gradient(circle at 50% 50%, var(--orb-2), transparent 70%);
+    animation: orb-float-2 26s ease-in-out infinite alternate;
+  }
+
+  .glass-orb-3 {
+    bottom: -14%;
+    left: 16%;
+    width: clamp(280px, 40vw, 540px);
+    height: clamp(280px, 40vw, 540px);
+    background: radial-gradient(circle at 50% 50%, var(--orb-3), transparent 72%);
+    animation: orb-float-3 28s ease-in-out infinite alternate;
+  }
+
+  .glass-orb-4 {
+    bottom: 12%;
+    right: 12%;
+    width: clamp(220px, 28vw, 380px);
+    height: clamp(220px, 28vw, 380px);
+    background: radial-gradient(circle at 50% 50%, var(--orb-4), transparent 72%);
+    animation: orb-float-4 20s ease-in-out infinite alternate;
+  }
+
+  .glass-ambient-veil {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 20% 0%, rgba(255, 255, 255, 0.28), transparent 48%);
+  }
+  .dark .glass-ambient-veil {
+    background: radial-gradient(circle at 20% 0%, rgba(255, 255, 255, 0.05), transparent 52%);
+  }
+
+  /* Core frosted Glass-Neumorphism card */
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px) saturate(145%);
+    -webkit-backdrop-filter: blur(16px) saturate(145%);
+    border-width: 1px;
+    border-style: solid;
+    border-top-color: var(--glass-border-light);
+    border-left-color: var(--glass-border-light);
+    border-right-color: var(--glass-border-dim);
+    border-bottom-color: var(--glass-border-dim);
+    box-shadow: var(--neu-raised);
+    transition:
+      transform 260ms var(--ease-glass),
+      box-shadow 260ms var(--ease-glass),
+      background-color 260ms var(--ease-glass),
+      border-color 260ms var(--ease-glass);
+  }
+
+  .glass-card-interactive:hover {
+    transform: translateY(-2px);
+    background: var(--glass-bg-strong);
+    box-shadow: var(--neu-raised-hover);
+  }
+
+  .glass-card-interactive:active {
+    transform: translateY(0px) scale(0.992);
+    box-shadow: var(--neu-inset);
+  }
+
+  .glass-sidebar {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    border-right: 1px solid var(--glass-border-light);
+    box-shadow:
+      6px 0 28px -12px rgba(15, 23, 42, 0.14),
+      inset -1px 0 0 var(--glass-border-dim);
+    transition:
+      width 280ms var(--ease-glass),
+      background-color 280ms var(--ease-glass),
+      box-shadow 280ms var(--ease-glass);
+  }
+  .dark .glass-sidebar {
+    border-right-color: rgba(255, 255, 255, 0.08);
+    box-shadow:
+      8px 0 32px -10px rgba(0, 0, 0, 0.52),
+      inset -1px 0 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .glass-header {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(20px) saturate(155%);
+    -webkit-backdrop-filter: blur(20px) saturate(155%);
+    border-bottom: 1px solid var(--glass-border-light);
+    box-shadow:
+      0 8px 24px -14px rgba(15, 23, 42, 0.16),
+      inset 0 1px 0 var(--glass-border-light);
+  }
+  .dark .glass-header {
+    border-bottom-color: rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 10px 28px -12px rgba(0, 0, 0, 0.56),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .glass-modal {
+    background: var(--glass-bg-popover);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border-width: 1px;
+    border-style: solid;
+    border-top-color: var(--glass-border-light);
+    border-left-color: var(--glass-border-light);
+    border-right-color: var(--glass-border-dim);
+    border-bottom-color: var(--glass-border-dim);
+    box-shadow: var(--neu-raised-hover);
+  }
+
+  .glass-popover {
+    background: var(--glass-bg-popover);
+    backdrop-filter: blur(20px) saturate(155%);
+    -webkit-backdrop-filter: blur(20px) saturate(155%);
+    border-width: 1px;
+    border-style: solid;
+    border-top-color: var(--glass-border-light);
+    border-left-color: var(--glass-border-light);
+    border-right-color: var(--glass-border-dim);
+    border-bottom-color: var(--glass-border-dim);
+    box-shadow: var(--neu-raised-hover);
+  }
+
+  /* Recessed inset surface well */
+  .neu-inset {
+    background: var(--input-glass-bg);
+    box-shadow: var(--neu-inset);
+    border: 1px solid var(--glass-border-dim);
+    border-bottom-color: var(--glass-border-light);
+    border-right-color: var(--glass-border-light);
+  }
+
+  /* Tactile extruded interactive button */
+  .neu-btn {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-width: 1px;
+    border-style: solid;
+    border-top-color: var(--glass-border-light);
+    border-left-color: var(--glass-border-light);
+    border-right-color: var(--glass-border-dim);
+    border-bottom-color: var(--glass-border-dim);
+    box-shadow: var(--neu-btn);
+    transition:
+      transform 180ms var(--ease-glass),
+      box-shadow 180ms var(--ease-glass),
+      background-color 180ms var(--ease-glass),
+      color 180ms var(--ease-glass);
+  }
+  .neu-btn:hover:not(:disabled) {
+    box-shadow: var(--neu-btn-hover);
+    transform: translateY(-1px);
+  }
+  .neu-btn:active:not(:disabled) {
+    box-shadow: var(--neu-btn-pressed);
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  .neu-btn-primary {
+    box-shadow: var(--neu-primary-shadow);
+    border-top-color: rgba(255, 255, 255, 0.38);
+    border-left-color: rgba(255, 255, 255, 0.28);
+    transition:
+      transform 180ms var(--ease-glass),
+      box-shadow 180ms var(--ease-glass),
+      filter 180ms var(--ease-glass);
+  }
+  .neu-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
+  .neu-btn-primary:active:not(:disabled) {
+    box-shadow: var(--neu-primary-active);
+    transform: translateY(0.5px) scale(0.985);
+    filter: brightness(0.97);
+  }
+
+  /* Recessed input container helper */
+  .glass-input {
+    background: var(--input-glass-bg);
+    box-shadow: var(--neu-inset);
+    border-width: 1px;
+    border-style: solid;
+    border-top-color: var(--glass-border-dim);
+    border-left-color: var(--glass-border-dim);
+    border-right-color: var(--glass-border-light);
+    border-bottom-color: var(--glass-border-light);
+    transition:
+      box-shadow 220ms var(--ease-glass),
+      background-color 220ms var(--ease-glass),
+      border-color 220ms var(--ease-glass);
+  }
+  .glass-input:focus-within,
+  .glass-input:focus {
+    background: var(--glass-bg-strong);
+    box-shadow: var(--neu-inset-focus);
+  }
+
+  /* Shimmering glass skeleton loader */
+  .glass-skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--glass-bg-subtle);
+    border: 1px solid var(--glass-border-dim);
+  }
+  .glass-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.42),
+      transparent
+    );
+    animation: glass-shimmer 1.6s ease-in-out infinite;
+  }
+  .dark .glass-skeleton::after {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.08),
+      transparent
+    );
+  }
+
+  /* Entrance & stagger animations */
+  .glass-enter {
+    animation: glass-fade-up 420ms var(--ease-glass) both;
+  }
+  .glass-pop-in {
+    animation: glass-pop-in 260ms var(--ease-glass) both;
+  }
+  .glass-stagger-1 { animation-delay: 40ms; }
+  .glass-stagger-2 { animation-delay: 90ms; }
+  .glass-stagger-3 { animation-delay: 140ms; }
+  .glass-stagger-4 { animation-delay: 190ms; }
+  .glass-stagger-5 { animation-delay: 240ms; }
+  .glass-stagger-6 { animation-delay: 290ms; }
+}
+
+@keyframes orb-float-1 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(42px, 34px, 0) scale(1.08); }
+}
+
+@keyframes orb-float-2 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-48px, 44px, 0) scale(1.06); }
+}
+
+@keyframes orb-float-3 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(36px, -40px, 0) scale(1.1); }
+}
+
+@keyframes orb-float-4 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-30px, -28px, 0) scale(0.94); }
+}
+
+@keyframes glass-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes glass-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes glass-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-orb,
+  .glass-enter,
+  .glass-pop-in,
+  .glass-skeleton::after {
+    animation: none !important;
+  }
+  .glass-card,
+  .neu-btn,
+  .neu-btn-primary,
+  .glass-input {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Global surface & typography harmonization for legacy Warehouse/dashboard pages */
+.dark .bg-white {
+  background-color: var(--glass-bg) !important;
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.dark .bg-slate-50,
+.dark .bg-slate-50\/60,
+.dark .bg-slate-50\/40,
+.dark .bg-slate-50\/50 {
+  background-color: var(--glass-bg-subtle) !important;
+}
+.dark .bg-slate-100 {
+  background-color: rgba(30, 41, 59, 0.55) !important;
+}
+.dark .bg-slate-200 {
+  background-color: rgba(51, 65, 85, 0.55) !important;
+}
+.dark .border-slate-200,
+.dark .border-slate-300 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.dark .border-slate-100,
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+.dark .text-slate-900 {
+  color: hsl(var(--foreground)) !important;
+}
+.dark .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+.dark .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+.dark .text-slate-600,
+.dark .text-slate-500 {
+  color: hsl(var(--muted-foreground)) !important;
+}
+.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-50\/50:hover,
+.dark .hover\:bg-slate-100:hover {
+  background-color: rgba(51, 65, 85, 0.45) !important;
+}
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(.bg-transparent):not([data-plain-input]),
+.dark select:not(.bg-transparent):not([data-plain-input]),
+.dark textarea:not(.bg-transparent):not([data-plain-input]) {
+  background-color: var(--input-glass-bg);
+  color: hsl(var(--foreground));
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+/* Softly frost rounded white card containers inside dashboard main (without affecting QR codes) */
+main .rounded-xl.bg-white,
+main .rounded-2xl.bg-white {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border-top-color: var(--glass-border-light);
+  border-left-color: var(--glass-border-light);
+  border-right-color: var(--glass-border-dim);
+  border-bottom-color: var(--glass-border-dim);
+  box-shadow: var(--neu-raised);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .glass-ambient-backdrop {
+    display: none !important;
+  }
+  .glass-card,
+  .glass-sidebar,
+  .glass-header,
+  .glass-modal,
+  .glass-popover,
+  main .rounded-xl.bg-white,
+  main .rounded-2xl.bg-white {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
+
+/* Keep html5-qrcode camera viewport single-frame & compact on mobile */
+#qr-reader-viewport {
+  position: relative;
+  width: 100%;
+  max-height: 340px;
+}
+
+#qr-reader-viewport video {
+  width: 100% !important;
+  height: 320px !important;
+  max-height: 340px !important;
+  object-fit: cover !important;
+  border-radius: 0.75rem;
+  display: block;
+}
+
+#qr-reader-viewport video ~ video {
+  display: none !important;
+}
+
+/* Shared 16-Column Responsive Bento Dashboard Widget Grid */
+.cbos-widget-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  grid-auto-rows: minmax(82px, auto);
+  gap: 1.125rem;
+}
+
+@media (min-width: 640px) {
+  .cbos-widget-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .cbos-widget-item {
+    grid-column: span var(--ww-tablet, 4) / span var(--ww-tablet, 4);
+    grid-row: span var(--wh, 2) / span var(--wh, 2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .cbos-widget-grid {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+  }
+  .cbos-widget-item {
+    grid-column: var(--wx, auto) / span var(--ww, 4);
+    grid-row: var(--wy, auto) / span var(--wh, 2);
+  }
+}
+
+/* Official A4 Print Layout for Surat Jalan */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  aside,
+  header,
+  nav,
+  .gn-scope,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  body:has(.print-a4-sheet) * {
+    visibility: hidden !important;
+  }
+  body:has(.print-a4-sheet) .print-a4-sheet,
+  body:has(.print-a4-sheet) .print-a4-sheet * {
+    visibility: visible !important;
+  }
+  .print-a4-sheet {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+}
+
+/* Smooth cross-fade motion when toggling Light/Dark theme or palette */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-transition="true"],
+  html[data-theme-transition="true"] body,
+  html[data-theme-transition="true"] .glass-card,
+  html[data-theme-transition="true"] .glass-panel,
+  html[data-theme-transition="true"] .glass-popover,
+  html[data-theme-transition="true"] .glass-input,
+  html[data-theme-transition="true"] .gn-material,
+  html[data-theme-transition="true"] .neu-btn,
+  html[data-theme-transition="true"] .neu-inset {
+    transition:
+      background-color 360ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 260ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 360ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+}
+
