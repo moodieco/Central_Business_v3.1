@@ -467,7 +467,7 @@ export function ControlUsersManager({
 
       {!migrationReady && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-          Jalankan migrasi <code className="font-mono font-semibold">0011_user_corrections_reconciliation.sql</code> di Supabase SQL Editor untuk mengaktifkan seluruh role baru.
+          Jalankan migrasi <code className="font-mono font-semibold">0011_user_corrections_reconciliation.sql</code> dengan <code className="font-mono font-semibold">npm run db:migrate</code> untuk mengaktifkan seluruh role baru.
         </div>
       )}
 

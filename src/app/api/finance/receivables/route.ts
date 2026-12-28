@@ -31,10 +31,14 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ receivables: [] });
+
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("accounts_receivable")
     .select("*, ar_payments(*)")
+    .eq("organization_id", orgId)
     .order("due_date", { ascending: true });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -53,13 +57,15 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Data invoice tidak valid" }, { status: 400 });
   }
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
 
   const admin = createAdminClient();
   const code = `INV-${Date.now().toString().slice(-7)}`;
   const { data, error } = await admin
     .from("accounts_receivable")
     .insert({
-      organization_id: ctx.profile.organization_id ?? null,
+      organization_id: orgId,
       invoice_code: code,
       customer_name: parsed.data.customer_name,
       customer_contact: parsed.data.customer_contact ?? null,
@@ -100,16 +106,30 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Data pembayaran tidak valid (akun kas/bank wajib dipilih)" }, { status: 400 });
   }
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
 
   const admin = createAdminClient();
   const { data: inv, error: invErr } = await admin
     .from("accounts_receivable")
     .select("*")
     .eq("id", parsed.data.receivable_id)
+    .eq("organization_id", orgId)
     .single();
 
   if (invErr || !inv) {
     return NextResponse.json({ error: "Invoice tidak ditemukan" }, { status: 404 });
+  }
+
+  // Verify the client-supplied payment account belongs to this organization
+  const { data: payAccount } = await admin
+    .from("finance_accounts")
+    .select("id")
+    .eq("id", parsed.data.account_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!payAccount) {
+    return NextResponse.json({ error: "Akun kas/bank tidak ditemukan" }, { status: 404 });
   }
 
   const remaining = Number(inv.total_amount) - Number(inv.paid_amount);
@@ -122,6 +142,7 @@ export async function PATCH(request: Request) {
 
   const balRes = await adjustFinanceAccountBalance({
     admin,
+    organizationId: orgId,
     accountId: parsed.data.account_id,
     delta: parsed.data.amount,
   });
@@ -154,12 +175,13 @@ export async function PATCH(request: Request) {
       status: newStatus,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", inv.id);
+    .eq("id", inv.id)
+    .eq("organization_id", orgId);
 
   // Record every AR receipt inside Finance Transactions
   await recordLinkedFinanceTransaction({
     admin,
-    organizationId: ctx.profile.organization_id,
+    organizationId: orgId,
     transactionCode: `AR-${inv.invoice_code}-${Date.now().toString().slice(-4)}`,
     idempotencyKey: paymentRow?.id ? `ar-pay-${paymentRow.id}` : undefined,
     type: "customer_receipt",

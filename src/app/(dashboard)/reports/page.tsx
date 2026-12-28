@@ -1,9 +1,12 @@
+import { notFound } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { requireAppAccess } from "@/lib/core/context";
 import { formatDate } from "@/lib/core/format";
 
 export default async function ReportsPage() {
-  await requireAppAccess("warehouse", "reports:read");
+  const ctx = await requireAppAccess("warehouse", "reports:read");
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) notFound();
 
   const supabase = await createClient();
   const todayStart = new Date();
@@ -14,10 +17,12 @@ export default async function ReportsPage() {
     supabase
       .from("stock_movements")
       .select("type, quantity_delta, product_variants ( sku, products ( name ) )")
+      .eq("organization_id", orgId)
       .gte("created_at", todayIso),
     supabase
       .from("outbound_scan_events")
-      .select("status")
+      .select("status, outbound_sessions!inner ( organization_id )")
+      .eq("outbound_sessions.organization_id", orgId)
       .gte("created_at", todayIso),
   ]);
 

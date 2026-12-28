@@ -233,9 +233,9 @@ export function AccountingManager({
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
           Jalankan migrasi{" "}
           <code className="font-mono font-semibold">
-            supabase/migrations/0012_accounting_ledger.sql
+            db/migrations/0012_accounting_ledger.sql
           </code>{" "}
-          di Supabase SQL Editor terlebih dahulu.
+          terlebih dahulu (<code className="font-mono font-semibold">npm run db:migrate</code>).
         </div>
       )}
 

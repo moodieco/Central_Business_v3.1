@@ -42,6 +42,7 @@ export async function GET() {
     admin
       .from("products")
       .select("id, product_code, name, is_active, product_variants ( id )")
+      .eq("organization_id", orgId)
       .eq("is_active", true)
       .order("name", { ascending: true }),
   ]);

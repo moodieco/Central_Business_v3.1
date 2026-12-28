@@ -14,7 +14,7 @@ const coaSchema = z.object({
 
 const journalSchema = z.object({
   mode: z.literal("journal"),
-  entry_date: z.string().min(8),
+  entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
   description: z.string().trim().min(3).max(300),
   lines: z
     .array(
@@ -46,20 +46,29 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ accounts: [], journals: [], periods: [] });
+
   const admin = createAdminClient();
   const [coaRes, journalsRes, periodsRes] = await Promise.all([
-    admin.from("chart_of_accounts").select("*").order("code"),
+    admin
+      .from("chart_of_accounts")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("code"),
     admin
       .from("journal_entries")
       .select(
         "*, journal_lines ( id, account_id, description, debit, credit, chart_of_accounts ( code, name, account_type ) )"
       )
+      .eq("organization_id", orgId)
       .order("entry_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(200),
     admin
       .from("accounting_periods")
       .select("*")
+      .eq("organization_id", orgId)
       .order("period_code", { ascending: false }),
   ]);
 
@@ -81,6 +90,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const body = await request.json().catch(() => null);
   const admin = createAdminClient();
 
@@ -92,6 +106,7 @@ export async function POST(request: Request) {
     const { data, error } = await admin
       .from("chart_of_accounts")
       .insert({
+        organization_id: orgId,
         code: parsed.data.code.toUpperCase(),
         name: parsed.data.name,
         account_type: parsed.data.account_type,
@@ -109,10 +124,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Data jurnal tidak valid" }, { status: 400 });
     }
 
-    const periodCode = parsed.data.entry_date.slice(0, 7);
+    // Strictly validate entry_date is a real calendar date in YYYY-MM-DD form
+    const entryDate = parsed.data.entry_date;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
+      return NextResponse.json({ error: "Format tanggal jurnal harus YYYY-MM-DD" }, { status: 400 });
+    }
+    const parsedDate = new Date(`${entryDate}T00:00:00.000Z`);
+    if (
+      Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.toISOString().slice(0, 10) !== entryDate
+    ) {
+      return NextResponse.json({ error: "Tanggal jurnal tidak valid" }, { status: 400 });
+    }
+
+    const periodCode = entryDate.slice(0, 7);
     const { data: closedPeriod } = await admin
       .from("accounting_periods")
       .select("id")
+      .eq("organization_id", orgId)
       .eq("period_code", periodCode)
       .eq("status", "closed")
       .maybeSingle();
@@ -140,8 +169,9 @@ export async function POST(request: Request) {
     const { data: entry, error: entryErr } = await admin
       .from("journal_entries")
       .insert({
+        organization_id: orgId,
         journal_code: journalCode,
-        entry_date: parsed.data.entry_date,
+        entry_date: entryDate,
         description: parsed.data.description,
         status: "posted",
         total_debit: totalDebit,
@@ -194,6 +224,7 @@ export async function POST(request: Request) {
       .from("journal_entries")
       .select("*, journal_lines(*)")
       .eq("id", parsed.data.journal_id)
+      .eq("organization_id", orgId)
       .single();
 
     if (!orig) {
@@ -210,6 +241,7 @@ export async function POST(request: Request) {
     const { data: revEntry, error: revErr } = await admin
       .from("journal_entries")
       .insert({
+        organization_id: orgId,
         journal_code: revCode,
         entry_date: new Date().toISOString().slice(0, 10),
         description: `Reversal ${orig.journal_code}: ${parsed.data.reason}`,
@@ -243,7 +275,8 @@ export async function POST(request: Request) {
     await admin
       .from("journal_entries")
       .update({ status: "reversed" })
-      .eq("id", orig.id);
+      .eq("id", orig.id)
+      .eq("organization_id", orgId);
 
     await recordAuditLog({
       userId: ctx.profile.id,
@@ -266,8 +299,21 @@ export async function POST(request: Request) {
     const startDate = `${parsed.data.period_code}-01`;
     const endDate = new Date(year, month, 0).toISOString().slice(0, 10);
 
+    const { data: existingPeriod } = await admin
+      .from("accounting_periods")
+      .select("organization_id")
+      .eq("period_code", parsed.data.period_code)
+      .maybeSingle();
+    if (existingPeriod && existingPeriod.organization_id !== orgId) {
+      return NextResponse.json(
+        { error: `Periode akuntansi ${parsed.data.period_code} sudah digunakan organisasi lain` },
+        { status: 409 }
+      );
+    }
+
     await admin.from("accounting_periods").upsert(
       {
+        organization_id: orgId,
         period_code: parsed.data.period_code,
         start_date: startDate,
         end_date: endDate,

@@ -4,14 +4,6 @@ const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["@electric-sql/pglite"],
   poweredByHeader: false,
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**.supabase.co",
-      },
-    ],
-  },
   experimental: {
     // Tree-shake lucide-react (42 MB in node_modules) to only bundle used icons
     optimizePackageImports: ["lucide-react"],

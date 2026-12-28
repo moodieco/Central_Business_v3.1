@@ -5,13 +5,33 @@ import { RequestsManager } from "@/components/requests/RequestsManager";
 export default async function RequestsPage() {
   const ctx = await requireAppAccess("warehouse", "inventory:read");
   const profile = ctx.profile;
+  const orgId = profile.organization_id;
+  const canManageStatus =
+    ctx.permissions.includes("stock_in:create") ||
+    ctx.permissions.includes("product:write") ||
+    ["owner", "super_manager", "super_admin", "admin", "manager_warehouse", "warehouse"].includes(
+      profile.role
+    );
+
+  if (!orgId) {
+    return (
+      <RequestsManager
+        variants={[]}
+        initialRequests={[]}
+        canCreate={ctx.permissions.includes("requests:create")}
+        canManageStatus={canManageStatus}
+      />
+    );
+  }
+
   const supabase = await createClient();
 
   const [{ data: variantsData }, { data: reqData }] = await Promise.all([
     supabase
       .from("product_variants")
-      .select("id, sku, products ( name ), inventory_balances ( available_qty )")
+      .select("id, sku, products!inner ( name ), inventory_balances ( available_qty )")
       .eq("is_active", true)
+      .eq("products.organization_id", orgId)
       .order("sku", { ascending: true }),
     supabase
       .from("marketing_requests")
@@ -22,6 +42,7 @@ export default async function RequestsPage() {
         requester:profiles!marketing_requests_requested_by_fkey ( full_name )
       `
       )
+      .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
@@ -67,13 +88,7 @@ export default async function RequestsPage() {
       variants={variants}
       initialRequests={requests}
       canCreate={ctx.permissions.includes("requests:create")}
-      canManageStatus={
-        ctx.permissions.includes("stock_in:create") ||
-        ctx.permissions.includes("product:write") ||
-        ["owner", "super_manager", "super_admin", "admin", "manager_warehouse", "warehouse"].includes(
-          profile.role
-        )
-      }
+      canManageStatus={canManageStatus}
     />
   );
 }

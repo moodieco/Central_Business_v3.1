@@ -31,10 +31,14 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ payables: [] });
+
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("accounts_payable")
     .select("*, ap_payments(*)")
+    .eq("organization_id", orgId)
     .order("due_date", { ascending: true });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -53,13 +57,15 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Data tagihan tidak valid" }, { status: 400 });
   }
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
 
   const admin = createAdminClient();
   const code = `BILL-${Date.now().toString().slice(-7)}`;
   const { data, error } = await admin
     .from("accounts_payable")
     .insert({
-      organization_id: ctx.profile.organization_id ?? null,
+      organization_id: orgId,
       bill_code: code,
       supplier_name: parsed.data.supplier_name,
       supplier_contact: parsed.data.supplier_contact ?? null,
@@ -100,16 +106,30 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Data pembayaran tidak valid (akun kas/bank wajib dipilih)" }, { status: 400 });
   }
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
 
   const admin = createAdminClient();
   const { data: bill, error: billErr } = await admin
     .from("accounts_payable")
     .select("*")
     .eq("id", parsed.data.payable_id)
+    .eq("organization_id", orgId)
     .single();
 
   if (billErr || !bill) {
     return NextResponse.json({ error: "Tagihan tidak ditemukan" }, { status: 404 });
+  }
+
+  // Verify the client-supplied payment account belongs to this organization
+  const { data: payAccount } = await admin
+    .from("finance_accounts")
+    .select("id")
+    .eq("id", parsed.data.account_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!payAccount) {
+    return NextResponse.json({ error: "Akun kas/bank tidak ditemukan" }, { status: 404 });
   }
 
   const remaining = Number(bill.total_amount) - Number(bill.paid_amount);
@@ -123,6 +143,7 @@ export async function PATCH(request: Request) {
   // Atomic check & deduct balance BEFORE creating payment record (no negative balance!)
   const balRes = await adjustFinanceAccountBalance({
     admin,
+    organizationId: orgId,
     accountId: parsed.data.account_id,
     delta: -parsed.data.amount,
   });
@@ -155,7 +176,8 @@ export async function PATCH(request: Request) {
       status: newStatus,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", bill.id);
+    .eq("id", bill.id)
+    .eq("organization_id", orgId);
 
   // Sync linked fabric_procurement or production_costs billing_status if applicable
   if (bill.source_type === "fabric_procurement" && bill.source_id) {
@@ -165,19 +187,21 @@ export async function PATCH(request: Request) {
         payment_status: newStatus === "paid" ? "PAID" : "PARTIAL",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", bill.source_id);
+      .eq("id", bill.source_id)
+      .eq("organization_id", orgId);
   }
   await admin
     .from("production_costs")
     .update({
       billing_status: newStatus === "paid" ? "PAID" : "PARTIAL",
     })
-    .eq("payable_id", bill.id);
+    .eq("payable_id", bill.id)
+    .eq("organization_id", orgId);
 
   // Record every AP settlement inside Finance Transactions
   await recordLinkedFinanceTransaction({
     admin,
-    organizationId: ctx.profile.organization_id,
+    organizationId: orgId,
     transactionCode: `AP-${bill.bill_code}-${Date.now().toString().slice(-4)}`,
     idempotencyKey: paymentRow?.id ? `ap-pay-${paymentRow.id}` : undefined,
     type: "supplier_payment",

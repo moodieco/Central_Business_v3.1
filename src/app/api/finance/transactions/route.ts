@@ -55,6 +55,7 @@ function isOutflowType(type: string) {
 
 async function applyTransactionBalance(
   admin: ReturnType<typeof createAdminClient>,
+  organizationId: string,
   tx: {
     type: string;
     account_id: string;
@@ -69,6 +70,7 @@ async function applyTransactionBalance(
   if (isInflowType(tx.type, tx.category, tx.description)) {
     const res = await adjustFinanceAccountBalance({
       admin,
+      organizationId,
       accountId: tx.account_id,
       delta: amount,
     });
@@ -78,6 +80,7 @@ async function applyTransactionBalance(
   if (isOutflowType(tx.type)) {
     const res = await adjustFinanceAccountBalance({
       admin,
+      organizationId,
       accountId: tx.account_id,
       delta: -amount,
     });
@@ -87,6 +90,7 @@ async function applyTransactionBalance(
   if (tx.type === "transfer" && tx.destination_account_id) {
     const debitRes = await adjustFinanceAccountBalance({
       admin,
+      organizationId,
       accountId: tx.account_id,
       delta: -amount,
     });
@@ -94,6 +98,7 @@ async function applyTransactionBalance(
 
     const creditRes = await adjustFinanceAccountBalance({
       admin,
+      organizationId,
       accountId: tx.destination_account_id,
       delta: amount,
     });
@@ -101,6 +106,7 @@ async function applyTransactionBalance(
       // Compensate source account if destination failed
       await adjustFinanceAccountBalance({
         admin,
+        organizationId,
         accountId: tx.account_id,
         delta: amount,
       });
@@ -139,13 +145,33 @@ export async function GET(request: Request) {
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ transactions: [], total: 0, page, pageSize });
+  }
+
   const admin = createAdminClient();
+
+  // Validate org ownership of the client-supplied accountId filter before applying it
+  if (accountId && accountId !== "ALL") {
+    const { data: ownedAccount } = await admin
+      .from("finance_accounts")
+      .select("id")
+      .eq("id", accountId)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    if (!ownedAccount) {
+      return NextResponse.json({ transactions: [], total: 0, page, pageSize });
+    }
+  }
+
   let query = admin
     .from("finance_transactions")
     .select(
       "id, transaction_code, type, account_id, destination_account_id, category, amount, transaction_date, counterparty_name, description, attachment_name, attachment_url, approval_status, is_censored, created_at, account:finance_accounts!finance_transactions_account_id_fkey(name, code), dest:finance_accounts!finance_transactions_destination_account_id_fkey(name, code)",
       { count: "exact" }
     )
+    .eq("organization_id", orgId)
     .order("transaction_date", { ascending: false })
     .order("created_at", { ascending: false })
     .range(from, to);
@@ -173,6 +199,7 @@ export async function GET(request: Request) {
         "id, transaction_code, type, account_id, destination_account_id, category, amount, transaction_date, counterparty_name, description, attachment_name, attachment_url, approval_status, created_at, account:finance_accounts!finance_transactions_account_id_fkey(name, code), dest:finance_accounts!finance_transactions_destination_account_id_fkey(name, code)",
         { count: "exact" }
       )
+      .eq("organization_id", orgId)
       .order("transaction_date", { ascending: false })
       .order("created_at", { ascending: false })
       .range(from, to);
@@ -267,6 +294,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const admin = createAdminClient();
 
   if (parsed.data.idempotency_key) {
@@ -274,6 +306,7 @@ export async function POST(request: Request) {
       .from("finance_transactions")
       .select("*")
       .eq("idempotency_key", parsed.data.idempotency_key)
+      .eq("organization_id", orgId)
       .maybeSingle();
     if (existing) {
       return NextResponse.json({ transaction: existing, duplicate: true });
@@ -286,7 +319,7 @@ export async function POST(request: Request) {
 
   // Validate & apply account balance BEFORE committing approved transaction (prevents negative balance)
   if (canAutoApprove) {
-    const balResult = await applyTransactionBalance(admin, {
+    const balResult = await applyTransactionBalance(admin, orgId, {
       type: parsed.data.type,
       account_id: parsed.data.account_id,
       destination_account_id: parsed.data.destination_account_id ?? null,
@@ -302,6 +335,7 @@ export async function POST(request: Request) {
       .from("finance_accounts")
       .select("name, current_balance")
       .eq("id", parsed.data.account_id)
+      .eq("organization_id", orgId)
       .single();
     if (!src) {
       return NextResponse.json({ error: "Akun sumber tidak ditemukan" }, { status: 404 });
@@ -327,6 +361,7 @@ export async function POST(request: Request) {
     Boolean(parsed.data.is_censored) || parsed.data.type === "prive";
 
   const insertPayload: Record<string, unknown> = {
+    organization_id: orgId,
     transaction_code: code,
     idempotency_key: parsed.data.idempotency_key ?? null,
     type: parsed.data.type,
@@ -387,12 +422,12 @@ export async function POST(request: Request) {
     // Rollback balance deduction if DB insert failed after auto-approve
     if (canAutoApprove) {
       if (isInflowType(parsed.data.type, parsed.data.category, parsed.data.description)) {
-        await adjustFinanceAccountBalance({ admin, accountId: parsed.data.account_id, delta: -parsed.data.amount });
+        await adjustFinanceAccountBalance({ admin, organizationId: orgId, accountId: parsed.data.account_id, delta: -parsed.data.amount });
       } else if (isOutflowType(parsed.data.type)) {
-        await adjustFinanceAccountBalance({ admin, accountId: parsed.data.account_id, delta: parsed.data.amount });
+        await adjustFinanceAccountBalance({ admin, organizationId: orgId, accountId: parsed.data.account_id, delta: parsed.data.amount });
       } else if (parsed.data.type === "transfer" && parsed.data.destination_account_id) {
-        await adjustFinanceAccountBalance({ admin, accountId: parsed.data.destination_account_id, delta: -parsed.data.amount });
-        await adjustFinanceAccountBalance({ admin, accountId: parsed.data.account_id, delta: parsed.data.amount });
+        await adjustFinanceAccountBalance({ admin, organizationId: orgId, accountId: parsed.data.destination_account_id, delta: -parsed.data.amount });
+        await adjustFinanceAccountBalance({ admin, organizationId: orgId, accountId: parsed.data.account_id, delta: parsed.data.amount });
       }
     }
     return NextResponse.json(
@@ -432,10 +467,15 @@ export async function PATCH(request: Request) {
   }
 
   const admin = createAdminClient();
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
   const { data: tx, error } = await admin
     .from("finance_transactions")
     .select("*")
     .eq("id", parsed.data.id)
+    .eq("organization_id", orgId)
     .single();
 
   if (error || !tx) {
@@ -451,7 +491,7 @@ export async function PATCH(request: Request) {
   const newStatus = parsed.data.action === "approve" ? "approved" : "rejected";
 
   if (newStatus === "approved") {
-    const balResult = await applyTransactionBalance(admin, tx);
+    const balResult = await applyTransactionBalance(admin, orgId, tx);
     if (!balResult.ok) {
       return NextResponse.json({ error: balResult.error }, { status: 400 });
     }
@@ -465,7 +505,8 @@ export async function PATCH(request: Request) {
       approved_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", tx.id);
+    .eq("id", tx.id)
+    .eq("organization_id", orgId);
 
   await recordAuditLog({
     userId: ctx.profile.id,

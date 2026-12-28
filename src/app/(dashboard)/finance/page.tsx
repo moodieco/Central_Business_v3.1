@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/db/server";
 import { requireAppAccess } from "@/lib/core/context";
 import { formatIDR } from "@/lib/core/format";
@@ -13,21 +14,51 @@ import type { WidgetInstance } from "@/lib/widgets/types";
 
 export default async function FinanceDashboardPage() {
   const ctx = await requireAppAccess("finance", "finance:read");
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) notFound();
+
+  const hasPayrollAccess =
+    ctx.accessibleApps.some((a) => a.key === "payroll") ||
+    ctx.permissions.includes("finance.payroll.view");
+  const canViewSensitive =
+    ctx.profile.role === "owner" ||
+    ctx.permissions.includes("finance.sensitive.view") ||
+    ctx.permissions.includes("finance.prive.manage");
+
   const admin = createAdminClient();
 
   const [accountsRes, txRes, arRes, apRes, batchesRes, payrollRes, layoutRes] =
     await Promise.all([
-      admin.from("finance_accounts").select("id, name, account_type, current_balance"),
+      admin
+        .from("finance_accounts")
+        .select("id, name, account_type, current_balance")
+        .eq("organization_id", orgId),
       admin
         .from("finance_transactions")
-        .select("id, type, category, description, amount, transaction_date, approval_status")
+        .select(
+          "id, type, category, description, amount, transaction_date, approval_status, transaction_code, attachment_name, is_censored"
+        )
+        .eq("organization_id", orgId)
         .eq("approval_status", "approved")
         .order("transaction_date", { ascending: false })
         .limit(500),
-      admin.from("accounts_receivable").select("total_amount, paid_amount, status, due_date"),
-      admin.from("accounts_payable").select("total_amount, paid_amount, status, due_date"),
-      admin.from("inventory_batches").select("remaining_qty, unit_cost").gt("remaining_qty", 0),
-      admin.from("payroll_items").select("net_amount, status"),
+      admin
+        .from("accounts_receivable")
+        .select("total_amount, paid_amount, status, due_date")
+        .eq("organization_id", orgId),
+      admin
+        .from("accounts_payable")
+        .select("total_amount, paid_amount, status, due_date")
+        .eq("organization_id", orgId),
+      admin
+        .from("inventory_batches")
+        .select("remaining_qty, unit_cost")
+        .eq("organization_id", orgId)
+        .gt("remaining_qty", 0),
+      admin
+        .from("payroll_items")
+        .select("net_amount, status")
+        .eq("organization_id", orgId),
       admin
         .from("dashboard_widget_layouts")
         .select("layout")
@@ -38,7 +69,31 @@ export default async function FinanceDashboardPage() {
 
   const migrationReady = !accountsRes.error;
   const accounts = accountsRes.data ?? [];
-  const txs = txRes.data ?? [];
+  const txs = (txRes.data ?? []).map((t) => {
+    const isPayroll =
+      t.category?.toLowerCase() === "payroll" ||
+      t.transaction_code?.startsWith("PAY") ||
+      t.attachment_name?.startsWith("payroll_period:");
+    const isPriveOrSensitive =
+      t.type === "prive" ||
+      t.category?.toLowerCase() === "prive" ||
+      Boolean((t as { is_censored?: boolean }).is_censored) ||
+      Boolean(t.attachment_name?.startsWith("CENSORED:"));
+    const maskedByPayroll = isPayroll && !hasPayrollAccess;
+    const maskedBySensitive = isPriveOrSensitive && !canViewSensitive;
+    const masked = maskedByPayroll || maskedBySensitive;
+
+    return {
+      ...t,
+      amount: masked ? 0 : Number(t.amount),
+      description: masked
+        ? maskedByPayroll
+          ? "Detail penggajian tersensor (butuh akses Payroll)"
+          : "Detail & nominal transaksi Prive/sensitif tersensor"
+        : t.description,
+      masked,
+    };
+  });
 
   const cashPosition = accounts.reduce(
     (s, a) => s + Number(a.current_balance ?? 0),
@@ -93,15 +148,20 @@ export default async function FinanceDashboardPage() {
     0
   );
 
-  const payrollUnpaid = (payrollRes.error ? [] : payrollRes.data ?? [])
-    .filter((p) => p.status === "UNPAID")
-    .reduce((s, p) => s + Number(p.net_amount || 0), 0);
-  const payrollPaid = (payrollRes.error ? [] : payrollRes.data ?? [])
-    .filter((p) => p.status === "PAID")
-    .reduce((s, p) => s + Number(p.net_amount || 0), 0);
+  const payrollUnpaid = !hasPayrollAccess
+    ? 0
+    : (payrollRes.error ? [] : payrollRes.data ?? [])
+        .filter((p) => p.status === "UNPAID")
+        .reduce((s, p) => s + Number(p.net_amount || 0), 0);
+  const payrollPaid = !hasPayrollAccess
+    ? 0
+    : (payrollRes.error ? [] : payrollRes.data ?? [])
+        .filter((p) => p.status === "PAID")
+        .reduce((s, p) => s + Number(p.net_amount || 0), 0);
 
   const monthBuckets = new Map<string, { inAmt: number; outAmt: number }>();
   for (const t of txs) {
+    if (t.masked) continue;
     const m = String(t.transaction_date).slice(0, 7);
     const cur = monthBuckets.get(m) ?? { inAmt: 0, outAmt: 0 };
     if (t.type === "income" || t.type === "customer_receipt") {
@@ -118,6 +178,7 @@ export default async function FinanceDashboardPage() {
 
   const expenseMap = new Map<string, number>();
   for (const t of txs) {
+    if (t.masked) continue;
     if (t.type === "expense" || t.type === "refund" || t.type === "supplier_payment") {
       const cat = (t as { category?: string | null }).category?.trim() || t.type;
       expenseMap.set(cat, (expenseMap.get(cat) ?? 0) + Number(t.amount || 0));
@@ -188,9 +249,9 @@ export default async function FinanceDashboardPage() {
         <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-xs text-warning-foreground dark:text-warning">
           Jalankan migrasi{" "}
           <code className="font-mono font-semibold">
-            supabase/migrations/0010_finance_foundation.sql
+            db/migrations/0010_finance_foundation.sql
           </code>{" "}
-          di Supabase SQL Editor untuk mengaktifkan tabel Finance.
+          dengan <code className="font-mono font-semibold">npm run db:migrate</code> untuk mengaktifkan tabel Finance.
         </div>
       )}
 

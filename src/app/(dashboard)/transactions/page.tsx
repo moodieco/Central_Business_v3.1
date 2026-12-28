@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { requireAppAccess } from "@/lib/core/context";
 import { PaginationBar } from "@/components/kit/pagination-bar";
@@ -8,17 +9,30 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function sanitizeOrSearchTerm(raw: string): string {
+  return raw
+    .replace(/\\/g, "\\\\")
+    .replace(/%/g, "\\%")
+    .replace(/_/g, "\\_")
+    .replace(/,/g, " ")
+    .replace(/[()]/g, " ")
+    .trim();
+}
+
 export default async function TransactionsPage({
   searchParams,
 }: {
   searchParams: Promise<{ page?: string; type?: string; search?: string }>;
 }) {
-  await requireAppAccess("warehouse", "transactions:read");
+  const ctx = await requireAppAccess("warehouse", "transactions:read");
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) notFound();
 
   const { page: pageParam, type: typeParam, search: searchParam } = await searchParams;
   const page = Math.max(1, Number(pageParam) || 1);
   const typeFilter = (typeParam ?? "ALL").toUpperCase();
-  const searchQuery = (searchParam ?? "").trim();
+  const searchInput = (searchParam ?? "").trim();
+  const searchQuery = sanitizeOrSearchTerm(searchInput);
   const pageSize = 50;
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
@@ -43,6 +57,7 @@ export default async function TransactionsPage({
     `,
       { count: "exact" }
     )
+    .eq("organization_id", orgId)
     .order("created_at", { ascending: false });
 
   if (["IN", "OUT", "ADJUSTMENT"].includes(typeFilter)) {
@@ -88,7 +103,7 @@ export default async function TransactionsPage({
 
   const extraParams = new URLSearchParams();
   if (typeFilter && typeFilter !== "ALL") extraParams.set("type", typeFilter);
-  if (searchQuery) extraParams.set("search", searchQuery);
+  if (searchInput) extraParams.set("search", searchInput);
   const qs = extraParams.toString();
 
   return (
@@ -96,7 +111,7 @@ export default async function TransactionsPage({
       <TransactionsTable
         rows={rows}
         initialType={typeFilter}
-        initialSearch={searchQuery}
+        initialSearch={searchInput}
       />
       <div className="bg-card rounded-xl border border-border overflow-hidden">
         <PaginationBar

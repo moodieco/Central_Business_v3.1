@@ -280,6 +280,18 @@ export async function PATCH(request: Request) {
 
   if (!bal) return NextResponse.json({ error: "Saldo kain tidak ditemukan" }, { status: 404 });
 
+  if (production_order_id) {
+    const { data: poRef } = await admin
+      .from("production_orders")
+      .select("id")
+      .eq("id", production_order_id)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    if (!poRef) {
+      return NextResponse.json({ error: "Production Order tidak ditemukan di organisasi ini" }, { status: 400 });
+    }
+  }
+
   const movCode = `FM-${Date.now().toString().slice(-8)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
 
   if (action === "consume_from_vendor") {
@@ -293,7 +305,9 @@ export async function PATCH(request: Request) {
         consumed_qty: Number(bal.consumed_qty) + quantity,
         updated_at: new Date().toISOString(),
       })
-      .eq("fabric_id", fabric_id);
+      .eq("fabric_id", fabric_id)
+      .eq("organization_id", orgId)
+      .eq("in_vendor_qty", bal.in_vendor_qty);
 
     await admin.from("fabric_movements").insert({
       organization_id: orgId,
@@ -319,7 +333,9 @@ export async function PATCH(request: Request) {
         waste_qty: Number(bal.waste_qty) + quantity,
         updated_at: new Date().toISOString(),
       })
-      .eq("fabric_id", fabric_id);
+      .eq("fabric_id", fabric_id)
+      .eq("organization_id", orgId)
+      .eq("in_vendor_qty", bal.in_vendor_qty);
 
     await admin.from("fabric_movements").insert({
       organization_id: orgId,
@@ -348,7 +364,9 @@ export async function PATCH(request: Request) {
         available_qty: nextAvailable,
         updated_at: new Date().toISOString(),
       })
-      .eq("fabric_id", fabric_id);
+      .eq("fabric_id", fabric_id)
+      .eq("organization_id", orgId)
+      .eq("available_qty", bal.available_qty);
 
     await admin.from("fabric_movements").insert({
       organization_id: orgId,

@@ -28,7 +28,25 @@ export async function POST(request: Request) {
     );
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const admin = createAdminClient();
+
+  // Verify the session exists in the caller's org and belongs to the caller
+  // (scan/undo are restricted to the session owner).
+  const { data: session } = await admin
+    .from("outbound_sessions")
+    .select("id, user_id, status, organization_id")
+    .eq("id", parsed.data.session_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!session || session.user_id !== ctx.profile.id) {
+    return NextResponse.json({ error: "Sesi outbound tidak ditemukan" }, { status: 404 });
+  }
+
   const { data, error } = await admin.rpc("process_outbound_undo", {
     p_session_id: parsed.data.session_id,
     p_sku: parsed.data.sku,

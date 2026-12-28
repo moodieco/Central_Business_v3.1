@@ -22,10 +22,16 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ sessions: [] });
+  }
+
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("outbound_sessions")
     .select("*, profiles ( full_name )")
+    .eq("organization_id", orgId)
     .order("started_at", { ascending: false })
     .limit(30);
 
@@ -44,6 +50,10 @@ export async function POST(request: Request) {
   if (!ctx.permissions.includes("outbound:scan")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
 
   const body = await request.json().catch(() => ({}));
   const parsed = createSessionSchema.safeParse(body);
@@ -57,6 +67,7 @@ export async function POST(request: Request) {
     .insert({
       session_code: generateSessionCode(),
       user_id: ctx.profile.id,
+      organization_id: orgId,
       destination: parsed.data.destination || null,
       status: "active",
     })

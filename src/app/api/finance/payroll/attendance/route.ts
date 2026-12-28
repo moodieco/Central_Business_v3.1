@@ -71,6 +71,17 @@ export async function POST(request: Request) {
   const d = parsed.data;
   const admin = createAdminClient();
 
+  // Verify the employee belongs to this organization before recording attendance
+  const { data: ownedEmployee } = await admin
+    .from("employees")
+    .select("id")
+    .eq("id", d.employee_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!ownedEmployee) {
+    return NextResponse.json({ error: "Karyawan tidak ditemukan" }, { status: 400 });
+  }
+
   // Do not mutate dates locked inside an APPROVED/PAID payroll period
   const { data: lockedPeriods } = await admin
     .from("payroll_periods")

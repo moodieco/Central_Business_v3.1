@@ -7,15 +7,20 @@ export default async function QRLabelsPage({
 }: {
   searchParams: Promise<{ sku?: string }>;
 }) {
-  await requireAppAccess("warehouse", "qr:print");
+  const ctx = await requireAppAccess("warehouse", "qr:print");
+  const orgId = ctx.profile.organization_id;
 
   const { sku } = await searchParams;
+  if (!orgId) {
+    return <QRLabelGenerator variants={[]} initialSku={sku} />;
+  }
   const supabase = await createClient();
 
   const { data } = await supabase
     .from("product_variants")
-    .select("id, sku, color, size, products ( name )")
+    .select("id, sku, color, size, products!inner ( name )")
     .eq("is_active", true)
+    .eq("products.organization_id", orgId)
     .order("sku", { ascending: true });
 
   const variants = (data ?? []).map((row) => {

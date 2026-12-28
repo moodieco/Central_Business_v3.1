@@ -179,6 +179,27 @@ export async function PATCH(request: Request) {
   const admin = createAdminClient();
 
   if (d.action === "assign_employee" && d.employee_id) {
+    // Verify both the employee and the scheme belong to this organization
+    const [{ data: ownedScheme }, { data: ownedEmployee }] = await Promise.all([
+      admin
+        .from("bonus_schemes")
+        .select("id")
+        .eq("id", d.scheme_id)
+        .eq("organization_id", orgId)
+        .maybeSingle(),
+      admin
+        .from("employees")
+        .select("id")
+        .eq("id", d.employee_id)
+        .eq("organization_id", orgId)
+        .maybeSingle(),
+    ]);
+    if (!ownedScheme) {
+      return NextResponse.json({ error: "Skema bonus tidak ditemukan" }, { status: 400 });
+    }
+    if (!ownedEmployee) {
+      return NextResponse.json({ error: "Karyawan tidak ditemukan" }, { status: 400 });
+    }
     const { data, error } = await admin
       .from("employee_bonus_assignments")
       .upsert(
@@ -232,7 +253,8 @@ export async function PATCH(request: Request) {
       await admin
         .from("bonus_schemes")
         .update({ custom_columns: d.custom_columns, updated_at: new Date().toISOString() })
-        .eq("id", d.scheme_id);
+        .eq("id", d.scheme_id)
+        .eq("organization_id", orgId);
     }
 
     await admin.from("bonus_scheme_tiers").delete().eq("scheme_id", d.scheme_id);

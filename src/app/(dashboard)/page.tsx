@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { QrCode } from "lucide-react";
 import { createClient, createAdminClient } from "@/lib/db/server";
 import { requireAppAccess } from "@/lib/core/context";
@@ -36,11 +37,13 @@ interface DashboardSummary {
 async function fetchWarehouseFallback(
   supabase: Awaited<ReturnType<typeof createClient>>,
   profileId: string,
+  orgId: string,
   todayIso: string
 ): Promise<{ stockOutToday: number; myScansToday: number }> {
   const { data: todayMovements } = await supabase
     .from("stock_movements")
     .select("type, quantity_delta, user_id")
+    .eq("organization_id", orgId)
     .eq("type", "OUT")
     .gte("created_at", todayIso);
 
@@ -60,8 +63,16 @@ async function fetchWarehouseFallback(
 export default async function OverviewPage() {
   const ctx = await requireAppAccess("warehouse");
   const profile = ctx.profile;
+  const orgId = profile.organization_id;
+  if (!orgId) redirect("/apps");
   const supabase = await createClient();
   const admin = createAdminClient();
+
+  const hasTransactionsRead = ctx.permissions.includes("transactions:read");
+  const hasFinanceAccess =
+    ctx.accessibleApps.some((a) => a.key === "finance") ||
+    ctx.permissions.includes("finance:read");
+  const canViewSensitiveWarehouse = hasTransactionsRead || hasFinanceAccess;
 
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
@@ -72,26 +83,9 @@ export default async function OverviewPage() {
   const thirtyIso = thirtyDaysAgo.toISOString();
 
   if (profile.role === "warehouse") {
-    const { data: rpcResult, error: rpcError } = await supabase.rpc(
-      "get_dashboard_summary",
-      {
-        p_user_id: profile.id,
-        p_role: profile.role,
-        p_today_start: todayIso,
-      }
-    );
-
-    let stockOutToday = 0;
-    let myScansToday = 0;
-    if (!rpcError && rpcResult) {
-      const s = rpcResult as DashboardSummary;
-      stockOutToday = s.stock_out_today;
-      myScansToday = s.my_scans_today;
-    } else {
-      const wh = await fetchWarehouseFallback(supabase, profile.id, todayIso);
-      stockOutToday = wh.stockOutToday;
-      myScansToday = wh.myScansToday;
-    }
+    const wh = await fetchWarehouseFallback(supabase, profile.id, orgId, todayIso);
+    const stockOutToday = wh.stockOutToday;
+    const myScansToday = wh.myScansToday;
 
     return (
       <div className="space-y-6 max-w-xl mx-auto">
@@ -140,7 +134,6 @@ export default async function OverviewPage() {
   }
 
   const [
-    rpcRes,
     variantsRes,
     productsRes,
     mov30Res,
@@ -149,27 +142,31 @@ export default async function OverviewPage() {
     layoutRes,
     cmtRes,
   ] = await Promise.all([
-    supabase.rpc("get_dashboard_summary", {
-      p_user_id: profile.id,
-      p_role: profile.role,
-      p_today_start: todayIso,
-    }),
     admin
       .from("product_variants")
       .select(
         "id, sku, color, size, min_stock_threshold, products!inner ( name, category, is_active ), inventory_balances ( available_qty )"
       )
       .eq("is_active", true)
-      .eq("products.is_active", true),
+      .eq("products.is_active", true)
+      .eq("products.organization_id", orgId),
     admin
       .from("products")
       .select("id", { count: "exact", head: true })
+      .eq("organization_id", orgId)
       .eq("is_active", true),
     admin
       .from("stock_movements")
-      .select("variant_id, type, movement_category, quantity_delta, created_at, product_variants ( sku, products ( name ) )")
+      .select("variant_id, type, movement_category, quantity_delta, created_at, user_id, profiles ( full_name ), product_variants ( sku, products ( name ) )")
+      .eq("organization_id", orgId)
       .gte("created_at", thirtyIso),
-    admin.from("inventory_batches").select("remaining_qty, unit_cost").gt("remaining_qty", 0),
+    canViewSensitiveWarehouse
+      ? admin
+          .from("inventory_batches")
+          .select("remaining_qty, unit_cost")
+          .eq("organization_id", orgId)
+          .gt("remaining_qty", 0)
+      : Promise.resolve({ data: [], error: null }),
     admin
       .from("stock_adjustments")
       .select("id", { count: "exact", head: true })
@@ -183,11 +180,10 @@ export default async function OverviewPage() {
     admin
       .from("production_orders")
       .select("id, in_production_qty, status, production_order_items ( product_name, target_qty, good_received_qty )")
+      .eq("organization_id", orgId)
       .in("status", ["SENT_TO_VENDOR", "CMT_PENDING_VERIFY", "IN_PRODUCTION", "PARTIALLY_COMPLETED", "PARTIALLY_RECEIVED"])
       .limit(100),
   ]);
-
-  const summary = !rpcRes.error && rpcRes.data ? (rpcRes.data as DashboardSummary) : null;
 
   let totalInventory = 0;
   let lowStockCount = 0;
@@ -229,6 +225,8 @@ export default async function OverviewPage() {
 
   let stockIn30d = 0;
   let stockOut30d = 0;
+  let stockInToday = 0;
+  let stockOutToday = 0;
   const outBySku = new Map<string, { sku: string; name: string; outQty: number }>();
   const dailyMap = new Map<string, { date: string; inQty: number; outQty: number }>();
   const outboundCatMap = new Map<string, number>();
@@ -236,16 +234,19 @@ export default async function OverviewPage() {
   for (const m of mov30Res.data ?? []) {
     const dayKey = String(m.created_at).slice(0, 10);
     const dayEntry = dailyMap.get(dayKey) ?? { date: dayKey, inQty: 0, outQty: 0 };
+    const isToday = new Date(String(m.created_at)).getTime() >= todayStart.getTime();
 
     if (m.type === "IN") {
       const q = Number(m.quantity_delta || 0);
       stockIn30d += q;
       dayEntry.inQty += q;
+      if (isToday) stockInToday += q;
     }
     if (m.type === "OUT") {
       const q = Math.abs(Number(m.quantity_delta || 0));
       stockOut30d += q;
       dayEntry.outQty += q;
+      if (isToday) stockOutToday += q;
       const movCat = m.movement_category || "OPERATIONAL";
       outboundCatMap.set(movCat, (outboundCatMap.get(movCat) ?? 0) + q);
 
@@ -268,6 +269,26 @@ export default async function OverviewPage() {
   const topMovingProducts = Array.from(outBySku.values())
     .sort((a, b) => b.outQty - a.outQty)
     .slice(0, 6);
+
+  const recentMovements = [...(mov30Res.data ?? [])]
+    .sort(
+      (a, b) =>
+        new Date(String(b.created_at)).getTime() -
+        new Date(String(a.created_at)).getTime()
+    )
+    .slice(0, 8)
+    .map((m) => {
+      const pv = Array.isArray(m.product_variants)
+        ? m.product_variants[0]
+        : m.product_variants;
+      const prof = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+      return {
+        sku: pv?.sku ?? "-",
+        user_name: prof?.full_name ?? "-",
+        quantity_delta: Number(m.quantity_delta ?? 0),
+        created_at: m.created_at,
+      };
+    });
 
   const slowMovingProducts = slowCandidates
     .filter((c) => !outBySku.has(c.sku))
@@ -310,28 +331,30 @@ export default async function OverviewPage() {
   }
 
   const widgetData: WarehouseWidgetData = {
-    totalInventory: summary?.total_inventory ?? totalInventory,
-    activeSkuCount: summary?.active_sku_count ?? (variantsRes.data?.length ?? 0),
+    totalInventory,
+    activeSkuCount: variantsRes.data?.length ?? 0,
     totalProductsCount: productsRes.count ?? 0,
-    inventoryValue,
+    inventoryValue: canViewSensitiveWarehouse ? inventoryValue : 0,
     lowStockCount,
     outOfStockCount,
     overstockCount,
-    stockInToday: summary?.stock_in_today ?? 0,
-    stockOutToday: summary?.stock_out_today ?? 0,
+    stockInToday,
+    stockOutToday,
     stockIn30d,
     stockOut30d,
     pendingAdjustments: adjRes.count ?? 0,
     categoryBreakdown: Array.from(categoryMap.entries())
       .map(([category, units]) => ({ category, units }))
       .sort((a, b) => b.units - a.units),
-    dailyMovement: Array.from(dailyMap.values())
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-14),
+    dailyMovement: canViewSensitiveWarehouse
+      ? Array.from(dailyMap.values())
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .slice(-14)
+      : [],
     outboundByCategory: Array.from(outboundCatMap.entries())
       .map(([category, units]) => ({ category, units }))
       .sort((a, b) => b.units - a.units),
-    topMovingProducts,
+    topMovingProducts: canViewSensitiveWarehouse ? topMovingProducts : [],
     slowMovingProducts,
     topCmtProducts: Array.from(cmtProductMap.values())
       .map((c) => ({
@@ -343,8 +366,10 @@ export default async function OverviewPage() {
         remainingQty: c.remainingQty,
       }))
       .sort((a, b) => b.remainingQty - a.remainingQty),
-    lowStockItems: summary?.low_stock_items ?? lowStockFallback.slice(0, 8),
-    recentMovements: summary?.recent_movements ?? [],
+    lowStockItems: [...lowStockFallback]
+      .sort((a, b) => a.qty - b.qty)
+      .slice(0, 8),
+    recentMovements: canViewSensitiveWarehouse ? recentMovements : [],
   };
 
   const initialLayout =

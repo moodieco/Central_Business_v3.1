@@ -255,9 +255,9 @@ export function CashBankManager({
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
           Jalankan migrasi{" "}
           <code className="font-mono font-semibold">
-            supabase/migrations/0003_finance_hpp_accounting_payroll.sql
+            db/migrations/0003_finance_hpp_accounting_payroll.sql
           </code>{" "}
-          di Supabase SQL Editor untuk mengaktifkan modul Kas &amp; Bank.
+          untuk mengaktifkan modul Kas &amp; Bank.
         </div>
       )}
 

@@ -46,7 +46,26 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ variants: [] });
+  }
+
   const supabase = createAdminClient();
+
+  // product_variants has no organization_id; scope via parent products.
+  const { data: orgProducts, error: prodError } = await supabase
+    .from("products")
+    .select("id")
+    .eq("organization_id", orgId);
+  if (prodError) {
+    return NextResponse.json({ error: prodError.message }, { status: 500 });
+  }
+  const productIds = (orgProducts ?? []).map((p: { id: string }) => p.id);
+  if (productIds.length === 0) {
+    return NextResponse.json({ variants: [] });
+  }
+
   const { data, error } = await supabase
     .from("product_variants")
     .select(
@@ -56,6 +75,7 @@ export async function GET() {
       inventory_balances ( available_qty, finishing_qty, updated_at )
     `
     )
+    .in("product_id", productIds)
     .order("sku", { ascending: true });
 
   if (error) {
@@ -83,7 +103,24 @@ export async function POST(request: Request) {
     );
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const supabase = createAdminClient();
+
+  // Verify the target product belongs to the caller's organization.
+  const { data: parentProduct } = await supabase
+    .from("products")
+    .select("id")
+    .eq("id", parsed.data.product_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!parentProduct) {
+    return NextResponse.json({ error: "Produk tidak ditemukan" }, { status: 404 });
+  }
+
   const rows =
     "variants" in parsed.data
       ? parsed.data.variants.map((v) => ({
@@ -151,7 +188,32 @@ export async function PATCH(request: Request) {
   }
   if (fields.is_active !== undefined) updatePayload.is_active = fields.is_active;
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const supabase = createAdminClient();
+
+  // Verify the variant's parent product belongs to the caller's organization.
+  const { data: existingVariant } = await supabase
+    .from("product_variants")
+    .select("id, product_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!existingVariant) {
+    return NextResponse.json({ error: "Varian tidak ditemukan" }, { status: 404 });
+  }
+  const { data: parentProduct } = await supabase
+    .from("products")
+    .select("id")
+    .eq("id", existingVariant.product_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!parentProduct) {
+    return NextResponse.json({ error: "Varian tidak ditemukan" }, { status: 404 });
+  }
+
   const { data, error } = await supabase
     .from("product_variants")
     .update(updatePayload)

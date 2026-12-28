@@ -12,7 +12,7 @@ import {
 import type { WidgetInstance } from "@/lib/widgets/types";
 
 export default async function ControlOverviewPage() {
-  const ctx = await requireAppAccess("control");
+  const ctx = await requireAppAccess("control", "audit:read");
   const admin = createAdminClient();
 
   const [usersRes, rolesRes, appsRes, logsRes, layoutRes] = await Promise.all([
@@ -138,9 +138,10 @@ export default async function ControlOverviewPage() {
         <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-xs text-warning-foreground dark:text-warning">
           Catatan: Migrasi{" "}
           <code className="font-mono font-semibold">
-            supabase/migrations/0009_core_platform.sql
+            db/migrations/0009_core_platform.sql
           </code>{" "}
-          belum dijalankan di Supabase SQL Editor. Mode fallback legacy aktif
+          belum dijalankan. Jalankan{" "}
+          <code className="font-mono font-semibold">npm run db:migrate</code>. Mode fallback legacy aktif
           sehingga sistem tetap berjalan normal.
         </div>
       )}

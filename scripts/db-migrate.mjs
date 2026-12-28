@@ -8,7 +8,7 @@ async function main() {
   const db = await openScriptDb();
   console.log(`Target database: ${db.label}`);
 
-  const migDir = path.join(ROOT, "supabase", "migrations");
+  const migDir = path.join(ROOT, "db", "migrations");
   const files = fs
     .readdirSync(migDir)
     .filter((f) => f.endsWith(".sql"))

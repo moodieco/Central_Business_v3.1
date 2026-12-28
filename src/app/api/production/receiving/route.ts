@@ -121,7 +121,8 @@ export async function POST(request: Request) {
       .single();
 
     if (recErr || !recRow) {
-      return NextResponse.json({ error: recErr?.message ?? "Gagal mencatat penerimaan" }, { status: 400 });
+      console.error("[production/receiving] fallback insert failed:", recErr);
+      return NextResponse.json({ error: "Gagal mencatat penerimaan produksi" }, { status: 400 });
     }
 
     let totalGood = 0;
@@ -143,6 +144,7 @@ export async function POST(request: Request) {
           .from("production_sewing_allocations")
           .select("*")
           .eq("id", it.sewing_allocation_id)
+          .eq("organization_id", orgId)
           .eq("production_order_id", d.production_order_id)
           .eq("production_order_item_id", poItem.id)
           .maybeSingle();
@@ -172,7 +174,8 @@ export async function POST(request: Request) {
             shortage_qty: Number(alloc.shortage_qty ?? 0) + it.shortage_qty,
             updated_at: new Date().toISOString(),
           })
-          .eq("id", alloc.id);
+          .eq("id", alloc.id)
+          .eq("organization_id", orgId);
       } else {
         const rem = Math.max(
           0,
@@ -285,7 +288,8 @@ export async function POST(request: Request) {
         status: nextStatus,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", d.production_order_id);
+      .eq("id", d.production_order_id)
+      .eq("organization_id", orgId);
 
     await admin.from("production_order_events").insert({
       organization_id: orgId,
@@ -301,7 +305,10 @@ export async function POST(request: Request) {
     error = null;
   }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    console.error("[production/receiving] receive_production_to_warehouse failed:", error);
+    return NextResponse.json({ error: "Gagal mencatat penerimaan produksi" }, { status: 400 });
+  }
 
   await syncProductionOrderInDb(admin, d.production_order_id, orgId);
 

@@ -209,6 +209,7 @@ export async function POST(request: Request) {
       const { data: existing } = await admin
         .from("production_dispatches")
         .select("*")
+        .eq("organization_id", orgId)
         .eq("idempotency_key", d.idempotency_key)
         .maybeSingle();
       if (existing) return NextResponse.json({ dispatch: existing, duplicate: true });
@@ -240,11 +241,12 @@ export async function POST(request: Request) {
         .eq("fabric_id", fabricId)
         .eq("organization_id", orgId)
         .maybeSingle(),
-      admin.from("fabric_items").select("*").eq("id", fabricId).single(),
+      admin.from("fabric_items").select("*").eq("id", fabricId).eq("organization_id", orgId).single(),
       admin
         .from("production_order_fabric_reservations")
         .select("*")
         .eq("production_order_id", po.id)
+        .eq("organization_id", orgId)
         .eq("fabric_id", fabricId)
         .maybeSingle(),
     ]);
@@ -331,7 +333,8 @@ export async function POST(request: Request) {
     await admin
       .from("production_dispatches")
       .update({ delivery_order_id: sj.id })
-      .eq("id", dispatch.id);
+      .eq("id", dispatch.id)
+      .eq("organization_id", orgId);
 
     await admin
       .from("production_orders")
@@ -340,7 +343,8 @@ export async function POST(request: Request) {
         status: "CUTTING_PENDING_VERIFY",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", po.id);
+      .eq("id", po.id)
+      .eq("organization_id", orgId);
 
     await admin.from("production_order_events").insert({
       organization_id: orgId,
@@ -366,8 +370,11 @@ export async function POST(request: Request) {
   }
 
   if (d.action === "verify_dispatch") {
-    if (!ctx.permissions.includes("production.dispatch.approve") && !ctx.permissions.includes("production.dispatch.create")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!ctx.permissions.includes("production.dispatch.approve")) {
+      return NextResponse.json(
+        { error: "Forbidden: butuh permission production.dispatch.approve" },
+        { status: 403 }
+      );
     }
 
     const { data: dispatch } = await admin
@@ -386,6 +393,7 @@ export async function POST(request: Request) {
       .from("production_orders")
       .select("*")
       .eq("id", dispatch.production_order_id)
+      .eq("organization_id", orgId)
       .single();
     if (!po) return NextResponse.json({ error: "Production Order tidak ditemukan" }, { status: 404 });
 
@@ -404,6 +412,7 @@ export async function POST(request: Request) {
           .from("production_order_fabric_reservations")
           .select("*")
           .eq("production_order_id", po.id)
+          .eq("organization_id", orgId)
           .eq("fabric_id", dispatch.fabric_id)
           .maybeSingle(),
       ]);
@@ -426,7 +435,8 @@ export async function POST(request: Request) {
           in_vendor_qty: Number(bal.in_vendor_qty) + qty,
           updated_at: nowIso,
         })
-        .eq("fabric_id", dispatch.fabric_id);
+        .eq("fabric_id", dispatch.fabric_id)
+        .eq("organization_id", orgId);
 
       if (poResv && fromReserved > 0) {
         await admin
@@ -435,7 +445,8 @@ export async function POST(request: Request) {
             dispatched_qty: Number(poResv.dispatched_qty) + fromReserved,
             updated_at: nowIso,
           })
-          .eq("id", poResv.id);
+          .eq("id", poResv.id)
+          .eq("organization_id", orgId);
       }
 
       await admin.from("fabric_movements").insert({
@@ -462,7 +473,8 @@ export async function POST(request: Request) {
           status: "IN_CUTTING",
           updated_at: nowIso,
         })
-        .eq("id", po.id);
+        .eq("id", po.id)
+        .eq("organization_id", orgId);
     } else {
       const pcsQty = Number(dispatch.pcs_qty ?? 0);
       const alreadyReceived = Number(po.good_received_qty ?? 0) + Number(po.defect_qty ?? 0) + Number(po.shortage_qty ?? 0);
@@ -473,7 +485,8 @@ export async function POST(request: Request) {
           status: alreadyReceived > 0 ? "PARTIALLY_RECEIVED" : "IN_PRODUCTION",
           updated_at: nowIso,
         })
-        .eq("id", po.id);
+        .eq("id", po.id)
+        .eq("organization_id", orgId);
     }
 
     await admin
@@ -483,7 +496,8 @@ export async function POST(request: Request) {
         verified_by: ctx.profile.id,
         verified_at: nowIso,
       })
-      .eq("id", dispatch.id);
+      .eq("id", dispatch.id)
+      .eq("organization_id", orgId);
 
     if (dispatch.delivery_order_id) {
       await admin
@@ -495,7 +509,8 @@ export async function POST(request: Request) {
           verification_notes: d.verification_notes ?? "Pengiriman diverifikasi melalui Production Order",
           updated_at: nowIso,
         })
-        .eq("id", dispatch.delivery_order_id);
+        .eq("id", dispatch.delivery_order_id)
+        .eq("organization_id", orgId);
     }
 
     await admin.from("production_order_events").insert({
@@ -533,6 +548,7 @@ export async function POST(request: Request) {
     const { data: existingFinal } = await admin
       .from("production_cutting_verifications")
       .select("id")
+      .eq("organization_id", orgId)
       .eq("production_order_id", po.id)
       .eq("is_finalized", true)
       .limit(1);
@@ -575,6 +591,40 @@ export async function POST(request: Request) {
     }
 
     const nowIso = new Date().toISOString();
+
+    // Validate per-SKU cut quantities BEFORE persisting the verification record
+    const poItemsMapForCut = new Map(
+      ((po.production_order_items ?? []) as Array<{ id: string; sku: string; cmt_dispatched_qty?: number }>).map((it) => [it.id, it])
+    );
+    for (const r of d.sku_results) {
+      const existingIt = poItemsMapForCut.get(r.production_order_item_id);
+      if (!existingIt) continue;
+      const alreadyAllocated = Number(existingIt.cmt_dispatched_qty ?? 0);
+      if (r.cut_completed_qty < alreadyAllocated) {
+        return NextResponse.json(
+          {
+            error: `Hasil cutting SKU ${existingIt.sku} (${r.cut_completed_qty} pcs) tidak boleh lebih kecil dari jumlah yang sudah dialokasikan ke vendor (${alreadyAllocated} pcs).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Re-check finalization right before insert to guard against concurrent finalization
+    const { data: finalRecheck } = await admin
+      .from("production_cutting_verifications")
+      .select("id")
+      .eq("organization_id", orgId)
+      .eq("production_order_id", po.id)
+      .eq("is_finalized", true)
+      .limit(1);
+    if (finalRecheck && finalRecheck.length > 0) {
+      return NextResponse.json(
+        { error: "Tahap pemotongan sudah difinalisasi & terkunci." },
+        { status: 409 }
+      );
+    }
+
     const { data: verification, error: verErr } = await admin
       .from("production_cutting_verifications")
       .insert({
@@ -601,25 +651,13 @@ export async function POST(request: Request) {
       .single();
 
     if (verErr) {
-      return NextResponse.json({ error: verErr.message }, { status: 400 });
-    }
-
-    // Update per-SKU cut_completed_qty and sync target_qty to actual cut result (Spec §3.2)
-    const poItemsMapForCut = new Map(
-      ((po.production_order_items ?? []) as Array<{ id: string; sku: string; cmt_dispatched_qty?: number }>).map((it) => [it.id, it])
-    );
-    for (const r of d.sku_results) {
-      const existingIt = poItemsMapForCut.get(r.production_order_item_id);
-      if (!existingIt) continue;
-      const alreadyAllocated = Number(existingIt.cmt_dispatched_qty ?? 0);
-      if (r.cut_completed_qty < alreadyAllocated) {
+      if (/duplicate|unique|idempotency/i.test(verErr.message)) {
         return NextResponse.json(
-          {
-            error: `Hasil cutting SKU ${existingIt.sku} (${r.cut_completed_qty} pcs) tidak boleh lebih kecil dari jumlah yang sudah dialokasikan ke vendor (${alreadyAllocated} pcs).`,
-          },
-          { status: 400 }
+          { error: "Tahap pemotongan sudah difinalisasi & terkunci." },
+          { status: 409 }
         );
       }
+      return NextResponse.json({ error: verErr.message }, { status: 400 });
     }
 
     for (const r of d.sku_results) {
@@ -666,6 +704,7 @@ export async function POST(request: Request) {
           .from("production_order_fabric_reservations")
           .select("*")
           .eq("production_order_id", po.id)
+          .eq("organization_id", orgId)
           .eq("fabric_id", fItem.fabric_id)
           .maybeSingle(),
       ]);
@@ -691,7 +730,8 @@ export async function POST(request: Request) {
             available_qty: Number(bal.available_qty) + Number(fItem.leftover_qty || 0),
             updated_at: nowIso,
           })
-          .eq("fabric_id", fItem.fabric_id);
+          .eq("fabric_id", fItem.fabric_id)
+          .eq("organization_id", orgId);
 
         if (poResv && fromReserved > 0) {
           await admin
@@ -700,7 +740,8 @@ export async function POST(request: Request) {
               dispatched_qty: Number(poResv.dispatched_qty) + fromReserved,
               updated_at: nowIso,
             })
-            .eq("id", poResv.id);
+            .eq("id", poResv.id)
+            .eq("organization_id", orgId);
         }
 
         if (Number(fItem.leftover_qty || 0) > 0) {
@@ -793,7 +834,8 @@ export async function POST(request: Request) {
     const { error: poUpdErr } = await admin
       .from("production_orders")
       .update(poUpdates)
-      .eq("id", po.id);
+      .eq("id", po.id)
+      .eq("organization_id", orgId);
 
     if (poUpdErr) {
       return NextResponse.json(
@@ -810,11 +852,38 @@ export async function POST(request: Request) {
         .from("production_vendors")
         .select("id, name, phone, sewing_rate")
         .eq("id", po.cutter_vendor_id)
+        .eq("organization_id", orgId)
         .maybeSingle();
 
       const rate = d.cutting_service_rate ?? Number(cutter?.sewing_rate ?? 0);
       const amount = Math.round(rate * totalCutPcs);
       const idempKey = `cutting-cost-${verification.id}`;
+
+      let cuttingPayableId: string | null = null;
+      if (cutter) {
+        const billCode = `AP-CUT-${po.po_number}-${Date.now().toString().slice(-4)}`;
+        const { data: apRow } = await admin
+          .from("accounts_payable")
+          .insert({
+            organization_id: orgId,
+            bill_code: billCode,
+            supplier_name: cutter.name,
+            supplier_contact: cutter.phone ?? null,
+            issue_date: nowIso.slice(0, 10),
+            due_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+            total_amount: amount,
+            paid_amount: 0,
+            status: amount > 0 ? "unpaid" : "pending_cost",
+            source_type: "production_cutting",
+            source_id: verification.id,
+            idempotency_key: `ap-${idempKey}`,
+            notes: `Jasa pemotongan PO ${po.po_number} (${totalCutPcs} pcs)`,
+            created_by: ctx.profile.id,
+          })
+          .select("id")
+          .single();
+        cuttingPayableId = apRow?.id ?? null;
+      }
 
       await admin.from("production_costs").insert({
         organization_id: orgId,
@@ -826,31 +895,12 @@ export async function POST(request: Request) {
         quantity: totalCutPcs,
         unit_rate: rate,
         vendor_id: po.cutter_vendor_id,
+        payable_id: cuttingPayableId,
         posted_status: amount > 0 ? "POSTED" : "DRAFT",
         billing_status: amount > 0 ? "UNPAID" : "PENDING_COST",
         idempotency_key: idempKey,
         created_by: ctx.profile.id,
       });
-
-      if (cutter) {
-        const billCode = `AP-CUT-${po.po_number}-${Date.now().toString().slice(-4)}`;
-        await admin.from("accounts_payable").insert({
-          organization_id: orgId,
-          bill_code: billCode,
-          supplier_name: cutter.name,
-          supplier_contact: cutter.phone ?? null,
-          issue_date: nowIso.slice(0, 10),
-          due_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-          total_amount: amount,
-          paid_amount: 0,
-          status: amount > 0 ? "unpaid" : "pending_cost",
-          source_type: "production_cutting",
-          source_id: verification.id,
-          idempotency_key: `ap-${idempKey}`,
-          notes: `Jasa pemotongan PO ${po.po_number} (${totalCutPcs} pcs)`,
-          created_by: ctx.profile.id,
-        });
-      }
     }
 
     await admin.from("production_order_events").insert({
@@ -982,7 +1032,8 @@ export async function POST(request: Request) {
         const { error: delErr } = await admin
           .from("production_sewing_allocations")
           .delete()
-          .eq("id", ex.id);
+          .eq("id", ex.id)
+          .eq("organization_id", orgId);
         if (delErr) {
           return NextResponse.json({ error: delErr.message }, { status: 400 });
         }
@@ -1010,7 +1061,8 @@ export async function POST(request: Request) {
               notes: des.notes ?? d.notes ?? ex.notes ?? null,
               updated_at: nowIso,
             })
-            .eq("id", ex.id);
+            .eq("id", ex.id)
+            .eq("organization_id", orgId);
           if (updErr) {
             return NextResponse.json({ error: updErr.message }, { status: 400 });
           }
@@ -1130,6 +1182,27 @@ export async function POST(request: Request) {
         const rate = Number(cmtVendor.sewing_rate ?? 0);
         const amount = Math.round(rate * totalDeltaPcs);
         const idempCostKey = `cmt-cost-${dispatch.id}`;
+        const { data: cmtAp } = await admin
+          .from("accounts_payable")
+          .insert({
+            organization_id: orgId,
+            bill_code: `AP-CMT-${po.po_number}-${Date.now().toString().slice(-4)}`,
+            supplier_name: cmtVendor.name,
+            supplier_contact: cmtVendor.phone ?? null,
+            issue_date: dispatchDate,
+            due_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+            total_amount: amount,
+            paid_amount: 0,
+            status: amount > 0 ? "unpaid" : "pending_cost",
+            source_type: "production_cmt",
+            source_id: dispatch.id,
+            idempotency_key: `ap-${idempCostKey}`,
+            notes: `Jasa jahit CMT ${cmtVendor.name} untuk PO ${po.po_number} (${totalDeltaPcs} pcs)`,
+            created_by: ctx.profile.id,
+          })
+          .select("id")
+          .single();
+
         await admin.from("production_costs").insert({
           organization_id: orgId,
           production_order_id: po.id,
@@ -1140,26 +1213,10 @@ export async function POST(request: Request) {
           quantity: totalDeltaPcs,
           unit_rate: rate,
           vendor_id: cmtVendor.id,
+          payable_id: cmtAp?.id ?? null,
           posted_status: amount > 0 ? "POSTED" : "DRAFT",
           billing_status: amount > 0 ? "UNPAID" : "PENDING_COST",
           idempotency_key: idempCostKey,
-          created_by: ctx.profile.id,
-        });
-
-        await admin.from("accounts_payable").insert({
-          organization_id: orgId,
-          bill_code: `AP-CMT-${po.po_number}-${Date.now().toString().slice(-4)}`,
-          supplier_name: cmtVendor.name,
-          supplier_contact: cmtVendor.phone ?? null,
-          issue_date: dispatchDate,
-          due_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-          total_amount: amount,
-          paid_amount: 0,
-          status: amount > 0 ? "unpaid" : "pending_cost",
-          source_type: "production_cmt",
-          source_id: dispatch.id,
-          idempotency_key: `ap-${idempCostKey}`,
-          notes: `Jasa jahit CMT ${cmtVendor.name} untuk PO ${po.po_number} (${totalDeltaPcs} pcs)`,
           created_by: ctx.profile.id,
         });
       }
@@ -1219,6 +1276,7 @@ export async function POST(request: Request) {
     const { data: existing } = await admin
       .from("production_dispatches")
       .select("*")
+      .eq("organization_id", orgId)
       .eq("idempotency_key", d.idempotency_key)
       .maybeSingle();
     if (existing) return NextResponse.json({ dispatch: existing, duplicate: true });
@@ -1341,7 +1399,11 @@ export async function POST(request: Request) {
     items: sjItems,
   });
 
-  await admin.from("production_dispatches").update({ delivery_order_id: sj.id }).eq("id", dispatch.id);
+  await admin
+    .from("production_dispatches")
+    .update({ delivery_order_id: sj.id })
+    .eq("id", dispatch.id)
+    .eq("organization_id", orgId);
 
   // Immediately lock allocated quantities per SKU & per Vendor in production_sewing_allocations (Spec §4)
   for (const itemReq of d.items) {
@@ -1358,6 +1420,7 @@ export async function POST(request: Request) {
     const { data: existingAlloc } = await admin
       .from("production_sewing_allocations")
       .select("id, allocated_qty")
+      .eq("organization_id", orgId)
       .eq("production_order_item_id", itemReq.production_order_item_id)
       .eq("vendor_id", cmtVendor.id)
       .maybeSingle();
@@ -1369,7 +1432,8 @@ export async function POST(request: Request) {
           allocated_qty: Number(existingAlloc.allocated_qty) + itemReq.pcs_qty,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", existingAlloc.id);
+        .eq("id", existingAlloc.id)
+        .eq("organization_id", orgId);
     } else {
       await admin.from("production_sewing_allocations").insert({
         organization_id: orgId,
@@ -1395,12 +1459,34 @@ export async function POST(request: Request) {
       status: poAlreadyReceived > 0 ? "PARTIALLY_RECEIVED" : "CMT_PENDING_VERIFY",
       updated_at: new Date().toISOString(),
     })
-    .eq("id", po.id);
+    .eq("id", po.id)
+    .eq("organization_id", orgId);
 
   // Create Finance obligation for CMT sewing
   const rate = d.sewing_rate_override ?? Number(cmtVendor.sewing_rate ?? 0);
   const amount = Math.round(rate * totalCmtSendPcs);
   const idempCostKey = `cmt-cost-${dispatch.id}`;
+  const { data: cmtApDirect } = await admin
+    .from("accounts_payable")
+    .insert({
+      organization_id: orgId,
+      bill_code: `AP-CMT-${po.po_number}-${Date.now().toString().slice(-4)}`,
+      supplier_name: cmtVendor.name,
+      supplier_contact: cmtVendor.phone ?? null,
+      issue_date: d.dispatch_date,
+      due_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+      total_amount: amount,
+      paid_amount: 0,
+      status: amount > 0 ? "unpaid" : "pending_cost",
+      source_type: "production_cmt",
+      source_id: dispatch.id,
+      idempotency_key: `ap-${idempCostKey}`,
+      notes: `Jasa jahit CMT ${cmtVendor.name} untuk PO ${po.po_number} (${totalCmtSendPcs} pcs)`,
+      created_by: ctx.profile.id,
+    })
+    .select("id")
+    .single();
+
   await admin.from("production_costs").insert({
     organization_id: orgId,
     production_order_id: po.id,
@@ -1411,26 +1497,10 @@ export async function POST(request: Request) {
     quantity: totalCmtSendPcs,
     unit_rate: rate,
     vendor_id: cmtVendor.id,
+    payable_id: cmtApDirect?.id ?? null,
     posted_status: amount > 0 ? "POSTED" : "DRAFT",
     billing_status: amount > 0 ? "UNPAID" : "PENDING_COST",
     idempotency_key: idempCostKey,
-    created_by: ctx.profile.id,
-  });
-
-  await admin.from("accounts_payable").insert({
-    organization_id: orgId,
-    bill_code: `AP-CMT-${po.po_number}-${Date.now().toString().slice(-4)}`,
-    supplier_name: cmtVendor.name,
-    supplier_contact: cmtVendor.phone ?? null,
-    issue_date: d.dispatch_date,
-    due_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-    total_amount: amount,
-    paid_amount: 0,
-    status: amount > 0 ? "unpaid" : "pending_cost",
-    source_type: "production_cmt",
-    source_id: dispatch.id,
-    idempotency_key: `ap-${idempCostKey}`,
-    notes: `Jasa jahit CMT ${cmtVendor.name} untuk PO ${po.po_number} (${totalCmtSendPcs} pcs)`,
     created_by: ctx.profile.id,
   });
 

@@ -45,11 +45,13 @@ export default async function DashboardLayout({
                 <p>
                   Jalankan migrasi{" "}
                   <code className="font-mono bg-red-100 px-1 rounded">
-                    supabase/migrations/0005_fix_grants_and_profiles.sql
+                    db/migrations/0005_fix_grants_and_profiles.sql
                   </code>{" "}
-                  di Supabase SQL Editor untuk memberikan hak akses schema{" "}
+                  dengan{" "}
+                  <code className="font-mono bg-red-100 px-1 rounded">npm run db:migrate</code>{" "}
+                  untuk memberikan hak akses schema{" "}
                   <code className="font-mono bg-red-100 px-1 rounded">public</code>{" "}
-                  ke role Supabase.
+                  pada database lokal.
                 </p>
               )}
             </div>
@@ -63,7 +65,7 @@ export default async function DashboardLayout({
               <code className="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">
                 0005_fix_grants_and_profiles.sql
               </code>{" "}
-              di Supabase SQL Editor atau hubungi Owner.
+              dengan <code className="font-mono">npm run db:migrate</code> atau hubungi Owner.
             </p>
           ) : (
             <p className="text-sm text-slate-600">

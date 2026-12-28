@@ -19,6 +19,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ versions: [] });
+
   const { searchParams } = new URL(request.url);
   const productId = searchParams.get("product_id");
 
@@ -26,6 +29,7 @@ export async function GET(request: Request) {
   let query = admin
     .from("hpp_versions")
     .select("id, product_id, variant_id, version_no, cost_type, unit_cost, effective_date, change_reason, approval_status, is_current, created_at, products ( id, name, product_code, category )")
+    .eq("organization_id", orgId)
     .order("version_no", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(500);
@@ -54,6 +58,8 @@ export async function POST(request: Request) {
   if (!parsed.success || (!parsed.data.product_id && !parsed.data.variant_id)) {
     return NextResponse.json({ error: "Produk dan nominal HPP wajib diisi" }, { status: 400 });
   }
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
 
   const admin = createAdminClient();
   let productId = parsed.data.product_id ?? null;
@@ -71,6 +77,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Produk tidak ditemukan" }, { status: 404 });
   }
 
+  // Verify the target product belongs to this organization
+  const { data: ownedProduct } = await admin
+    .from("products")
+    .select("id")
+    .eq("id", productId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!ownedProduct) {
+    return NextResponse.json({ error: "Produk tidak ditemukan" }, { status: 404 });
+  }
+
   const effectiveDate = parsed.data.effective_date ?? new Date().toISOString().slice(0, 10);
   const changeReason = parsed.data.change_reason?.trim() || "Update HPP Produk";
 
@@ -78,6 +95,7 @@ export async function POST(request: Request) {
   const { data: latest } = await admin
     .from("hpp_versions")
     .select("version_no")
+    .eq("organization_id", orgId)
     .eq("product_id", productId)
     .order("version_no", { ascending: false })
     .limit(1)
@@ -96,10 +114,12 @@ export async function POST(request: Request) {
   await admin
     .from("hpp_versions")
     .update({ is_current: false })
+    .eq("organization_id", orgId)
     .eq("product_id", productId)
     .eq("is_current", true);
 
   let insertPayload: Record<string, unknown> = {
+    organization_id: orgId,
     product_id: productId,
     variant_id: null,
     version_no: nextVersion,
@@ -126,6 +146,7 @@ export async function POST(request: Request) {
     const { data: vLatest } = await admin
       .from("hpp_versions")
       .select("version_no")
+      .eq("organization_id", orgId)
       .eq("variant_id", firstVariant.id)
       .order("version_no", { ascending: false })
       .limit(1)
@@ -134,10 +155,12 @@ export async function POST(request: Request) {
     await admin
       .from("hpp_versions")
       .update({ is_current: false })
+      .eq("organization_id", orgId)
       .eq("variant_id", firstVariant.id)
       .eq("is_current", true);
 
     insertPayload = {
+      organization_id: orgId,
       variant_id: firstVariant.id,
       version_no: (vLatest?.version_no ?? 0) + 1,
       cost_type: "standard_hpp",

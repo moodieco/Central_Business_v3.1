@@ -93,6 +93,7 @@ export async function POST(request: Request) {
     const { data: existing } = await admin
       .from("fabric_procurements")
       .select("*")
+      .eq("organization_id", orgId)
       .eq("idempotency_key", d.idempotency_key)
       .maybeSingle();
     if (existing) return NextResponse.json({ procurement: existing, duplicate: true });
@@ -173,7 +174,11 @@ export async function POST(request: Request) {
   if (procErr) return NextResponse.json({ error: procErr.message }, { status: 400 });
 
   if (payableId) {
-    await admin.from("accounts_payable").update({ source_id: proc.id }).eq("id", payableId);
+    await admin
+      .from("accounts_payable")
+      .update({ source_id: proc.id })
+      .eq("id", payableId)
+      .eq("organization_id", orgId);
   }
 
   const { data: insertedItems } = await admin

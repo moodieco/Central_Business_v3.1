@@ -334,7 +334,7 @@ export function ValuationManager({
 
       {!migrationReady && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-          Pastikan migrasi Finance &amp; HPP telah dijalankan di Supabase SQL Editor.
+          Pastikan migrasi Finance &amp; HPP telah dijalankan (<code className="font-mono">npm run db:migrate</code>).
         </div>
       )}
 

@@ -7,15 +7,41 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 export const dynamic = "force-dynamic";
 
 export default async function PayrollDailyReportPage() {
-  await requireAppAccess("payroll", "finance.payroll.view");
+  const ctx = await requireAppAccess("payroll", "finance.payroll.view");
+  const orgId = ctx.profile.organization_id;
   const admin = createAdminClient();
   const todayStr = new Date().toISOString().slice(0, 10);
+  const emptyRes = () => Promise.resolve({ data: [], error: null });
 
   const [empRes, sessRes, attRes, paymentsRes] = await Promise.all([
-    admin.from("employees").select("id, full_name, worker_type, is_active, profiles ( role )").eq("is_active", true),
-    admin.from("work_sessions").select("id, employee_id, sales_amount, overtime_minutes, late_minutes").eq("session_date", todayStr),
-    admin.from("employee_attendances").select("id, employee_id, attendance_status").eq("attendance_date", todayStr),
-    admin.from("payroll_payments").select("id, amount, payment_date").eq("payment_date", todayStr),
+    orgId
+      ? admin
+          .from("employees")
+          .select("id, full_name, worker_type, is_active, profiles ( role )")
+          .eq("organization_id", orgId)
+          .eq("is_active", true)
+      : emptyRes(),
+    orgId
+      ? admin
+          .from("work_sessions")
+          .select("id, employee_id, sales_amount, overtime_minutes, late_minutes")
+          .eq("organization_id", orgId)
+          .eq("session_date", todayStr)
+      : emptyRes(),
+    orgId
+      ? admin
+          .from("employee_attendances")
+          .select("id, employee_id, attendance_status")
+          .eq("organization_id", orgId)
+          .eq("attendance_date", todayStr)
+      : emptyRes(),
+    orgId
+      ? admin
+          .from("payroll_payments")
+          .select("id, amount, payment_date")
+          .eq("organization_id", orgId)
+          .eq("payment_date", todayStr)
+      : emptyRes(),
   ]);
 
   const employees = empRes.data ?? [];

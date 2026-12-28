@@ -367,14 +367,14 @@ export async function POST(request: Request) {
     await admin
       .from("payroll_periods")
       .update({
-        status: "APPROVED",
-        approved_by: ctx.profile.id,
-        approved_at: new Date().toISOString(),
+        status: "CALCULATED",
         total_gross: totalGross,
         total_deductions: totalDed,
         total_net: totalNet,
+        updated_at: new Date().toISOString(),
       })
-      .eq("id", period.id);
+      .eq("id", period.id)
+      .eq("organization_id", orgId);
   }
 
   return NextResponse.json({ period }, { status: 201 });
@@ -518,7 +518,8 @@ export async function PATCH(request: Request) {
         total_net: totalNet,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", period.id);
+      .eq("id", period.id)
+      .eq("organization_id", orgId);
 
     await recordAuditLog({
       userId: ctx.profile.id,
@@ -534,10 +535,24 @@ export async function PATCH(request: Request) {
   }
 
   if (d.action === "submit_approval") {
+    if (
+      !ctx.permissions.includes("finance.payroll.create") &&
+      !ctx.permissions.includes("finance.payroll.edit") &&
+      !ctx.permissions.includes("finance.payroll.approve")
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (!["DRAFT", "CALCULATED"].includes(period.status)) {
+      return NextResponse.json(
+        { error: "Hanya periode berstatus DRAFT atau CALCULATED yang dapat diajukan untuk approval." },
+        { status: 409 }
+      );
+    }
     await admin
       .from("payroll_periods")
       .update({ status: "PENDING_APPROVAL", updated_at: new Date().toISOString() })
-      .eq("id", period.id);
+      .eq("id", period.id)
+      .eq("organization_id", orgId);
     return NextResponse.json({ ok: true });
   }
 
@@ -553,7 +568,8 @@ export async function PATCH(request: Request) {
         approved_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", period.id);
+      .eq("id", period.id)
+      .eq("organization_id", orgId);
 
     // On period completion/approval, un-entered UNCONFIRMED dates become ABSENT (Absen)
     await admin
@@ -591,7 +607,8 @@ export async function PATCH(request: Request) {
         reverse_reason: d.reverse_reason ?? "Reversal oleh admin finance",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", period.id);
+      .eq("id", period.id)
+      .eq("organization_id", orgId);
     return NextResponse.json({ ok: true });
   }
 
@@ -604,8 +621,23 @@ export async function PATCH(request: Request) {
     }
 
     let accountId = d.account_id;
-    if (!accountId) {
-      const { data: firstAcc } = await admin.from("finance_accounts").select("id").limit(1).maybeSingle();
+    if (accountId) {
+      const { data: ownedAccount } = await admin
+        .from("finance_accounts")
+        .select("id")
+        .eq("id", accountId)
+        .eq("organization_id", orgId)
+        .maybeSingle();
+      if (!ownedAccount) {
+        return NextResponse.json({ error: "Akun kas/bank tidak ditemukan" }, { status: 404 });
+      }
+    } else {
+      const { data: firstAcc } = await admin
+        .from("finance_accounts")
+        .select("id")
+        .eq("organization_id", orgId)
+        .limit(1)
+        .maybeSingle();
       accountId = firstAcc?.id ?? null;
     }
 
@@ -614,6 +646,7 @@ export async function PATCH(request: Request) {
       .from("payroll_payments")
       .select("id")
       .eq("idempotency_key", idemKey)
+      .eq("organization_id", orgId)
       .maybeSingle();
     if (dup) {
       return NextResponse.json({ duplicate: true, message: "Pembayaran sudah diproses sebelumnya." });
@@ -622,6 +655,7 @@ export async function PATCH(request: Request) {
     let itemsQuery = admin
       .from("payroll_run_items")
       .select("*, employees ( full_name, employee_code )")
+      .eq("organization_id", orgId)
       .eq("period_id", period.id)
       .neq("payment_status", "PAID");
     if (d.run_item_id) itemsQuery = itemsQuery.eq("id", d.run_item_id);
@@ -641,6 +675,7 @@ export async function PATCH(request: Request) {
       const { adjustFinanceAccountBalance } = await import("@/lib/finance/accounts");
       const balCheck = await adjustFinanceAccountBalance({
         admin,
+        organizationId: orgId,
         accountId,
         delta: -totalPayNeeded,
       });
@@ -677,7 +712,8 @@ export async function PATCH(request: Request) {
           payment_status: "PAID",
           updated_at: new Date().toISOString(),
         })
-        .eq("id", item.id);
+        .eq("id", item.id)
+        .eq("organization_id", orgId);
 
       paidSum += due;
     }
@@ -685,6 +721,7 @@ export async function PATCH(request: Request) {
     const { data: remItems } = await admin
       .from("payroll_run_items")
       .select("payment_status, paid_amount, net_pay")
+      .eq("organization_id", orgId)
       .eq("period_id", period.id);
     const allItemsList = remItems ?? [];
     const allPaid = allItemsList.length > 0 && allItemsList.every((r) => r.payment_status === "PAID");
@@ -699,11 +736,13 @@ export async function PATCH(request: Request) {
         const { data: existingFin } = await admin
           .from("finance_transactions")
           .select("id")
+          .eq("organization_id", orgId)
           .eq("attachment_name", `payroll_period:${period.id}`)
           .maybeSingle();
 
         if (!existingFin) {
           await admin.from("finance_transactions").insert({
+            organization_id: orgId,
             transaction_code: period.period_code,
             idempotency_key: `fin-payroll-period-${period.id}`,
             type: "expense",
@@ -743,7 +782,8 @@ export async function PATCH(request: Request) {
         status: allPaid ? "PAID" : "PARTIALLY_PAID",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", period.id);
+      .eq("id", period.id)
+      .eq("organization_id", orgId);
 
     await recordAuditLog({
       userId: ctx.profile.id,

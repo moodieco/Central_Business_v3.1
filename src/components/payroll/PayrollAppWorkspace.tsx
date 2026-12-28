@@ -520,8 +520,8 @@ export function PayrollAppWorkspace({
         session_date: perfModalDate,
         session_code: "S1",
         session_label: "Sesi 1",
-        sales_amount: r.role === "host_live" ? ach : 0,
-        units_sold: r.role === "host_live" ? 0 : ach,
+        sales_amount: 0,
+        units_sold: ach,
         overtime_minutes: signedOt,
         overtime_correction_reason: signedOt < 0 ? "Koreksi OT via Input Performa" : null,
         notes: `Input Performa (${r.role})`,
@@ -675,9 +675,7 @@ export function PayrollAppWorkspace({
           const rec = sessionLookup.get(`${perfEntryDate}__${emp.id}__${sc.code}`);
           if (rec) hasAnySess = true;
           const achVal = rec
-            ? perfEntryRole === "host_live"
-              ? rec.sales_amount || rec.units_sold
-              : rec.units_sold || rec.sales_amount
+            ? rec.units_sold || rec.sales_amount
             : 0;
           sessMap[sc.code] = {
             sales: rec && achVal !== 0 ? String(achVal) : "",
@@ -800,8 +798,8 @@ export function PayrollAppWorkspace({
             session_date: perfEntryDate,
             session_code: sc.code,
             session_label: sc.name,
-            sales_amount: perfEntryRole === "host_live" ? salesOrUnit : 0,
-            units_sold: perfEntryRole === "host_live" ? 0 : salesOrUnit,
+            sales_amount: 0,
+            units_sold: salesOrUnit,
             overtime_minutes: otVal,
             overtime_correction_reason:
               otVal < 0 ? "Koreksi OT via Employee Performance" : null,
@@ -1034,7 +1032,7 @@ export function PayrollAppWorkspace({
                       (e) => !row.role || (e.role_name ?? e.worker_type) === row.role
                     );
                     const achPlaceholder =
-                      row.role === "host_live" ? "Penjualan (Rp)" : "Pencapaian / Output";
+                      row.role === "host_live" ? "Jumlah Terjual (pcs)" : "Pencapaian / Output";
                     return (
                       <div key={idx} className="grid grid-cols-12 gap-2 items-center text-xs">
                         <select
@@ -1876,7 +1874,7 @@ export function PayrollAppWorkspace({
                                   type="number"
                                   min="0"
                                   placeholder={
-                                    perfEntryRole === "host_live" ? "Penjualan (Rp)" : "Unit / Hasil"
+                                    perfEntryRole === "host_live" ? "Jumlah Terjual (pcs)" : "Unit / Hasil"
                                   }
                                   value={cell.sales}
                                   onChange={(e) => {
@@ -2078,7 +2076,7 @@ export function PayrollAppWorkspace({
                           const salesRow = (
                             <tr key={`${d}-sales`} className="border-b border-border/60">
                               <td className="py-1.5 px-2.5 font-medium text-muted-foreground border-r border-border/60 whitespace-nowrap">
-                                Hasil Penjualan
+                                {perfRoleFilter === "host_live" ? "Hasil Penjualan (pcs)" : "Hasil Penjualan"}
                               </td>
                               {roleEmps.map((emp) =>
                                 sessionConfigs.map((sc) => {
@@ -2104,7 +2102,13 @@ export function PayrollAppWorkspace({
                                           : "text-muted-foreground hover:bg-muted/40"
                                       }`}
                                     >
-                                      {rec ? (rec.sales_amount > 0 ? formatIDR(rec.sales_amount) : val) : "-"}
+                                      {rec
+                                        ? perfRoleFilter === "host_live"
+                                          ? `${Number(rec.units_sold || 0)} pcs`
+                                          : rec.sales_amount > 0
+                                          ? formatIDR(rec.sales_amount)
+                                          : val
+                                        : "-"}
                                     </td>
                                   );
                                 })

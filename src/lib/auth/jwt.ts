@@ -5,17 +5,15 @@ export interface SessionPayload {
   sub: string;
   email: string | null;
   role?: string;
+  ver?: number;
   exp: number;
 }
 
 function getSecretSource(): string {
-  const secret =
-    process.env.AUTH_SECRET ||
-    process.env.SESSION_SECRET ||
-    process.env.DATABASE_URL;
+  const secret = process.env.AUTH_SECRET || process.env.SESSION_SECRET;
   if (!secret) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("Missing AUTH_SECRET or DATABASE_URL environment variable");
+      throw new Error("Missing AUTH_SECRET environment variable");
     }
     return "cbos-dev-local-fallback-secret-change-in-production";
   }

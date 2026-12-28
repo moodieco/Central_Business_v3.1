@@ -7,35 +7,52 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 export const dynamic = "force-dynamic";
 
 export default async function ProductionDailyReportPage() {
-  await requireAppAccess("production", "production.view");
+  const ctx = await requireAppAccess("production", "production.view");
+  const orgId = ctx.profile.organization_id;
   const admin = createAdminClient();
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const todayIso = todayStart.toISOString();
+  const emptyRes = () => Promise.resolve({ data: [], error: null });
 
   const [ordersRes, fabricRes, deliveryRes, activeRes, costsRes] = await Promise.all([
-    admin
-      .from("production_orders")
-      .select("id, po_number, status, target_qty, good_received_qty, created_at")
-      .gte("created_at", todayIso),
-    admin
-      .from("fabric_movements")
-      .select("id, movement_type, qty_delta, created_at")
-      .gte("created_at", todayIso),
-    admin
-      .from("delivery_orders")
-      .select("id, sj_number, sj_type, status, created_at, delivery_order_items ( quantity )")
-      .gte("created_at", todayIso),
-    admin
-      .from("production_orders")
-      .select("id, po_number, status, target_qty, good_received_qty")
-      .not("status", "in", "(CANCELLED,RECEIVED_BY_WAREHOUSE)")
-      .order("order_date", { ascending: false })
-      .limit(100),
-    admin
-      .from("production_costs")
-      .select("actual_amount")
-      .gte("created_at", todayIso),
+    orgId
+      ? admin
+          .from("production_orders")
+          .select("id, po_number, status, target_qty, good_received_qty, created_at")
+          .eq("organization_id", orgId)
+          .gte("created_at", todayIso)
+      : emptyRes(),
+    orgId
+      ? admin
+          .from("fabric_movements")
+          .select("id, movement_type, qty_delta, created_at")
+          .eq("organization_id", orgId)
+          .gte("created_at", todayIso)
+      : emptyRes(),
+    orgId
+      ? admin
+          .from("delivery_orders")
+          .select("id, sj_number, sj_type, status, created_at, delivery_order_items ( quantity )")
+          .eq("organization_id", orgId)
+          .gte("created_at", todayIso)
+      : emptyRes(),
+    orgId
+      ? admin
+          .from("production_orders")
+          .select("id, po_number, status, target_qty, good_received_qty")
+          .eq("organization_id", orgId)
+          .not("status", "in", "(CANCELLED,RECEIVED_BY_WAREHOUSE)")
+          .order("order_date", { ascending: false })
+          .limit(100)
+      : emptyRes(),
+    orgId
+      ? admin
+          .from("production_costs")
+          .select("actual_amount")
+          .eq("organization_id", orgId)
+          .gte("created_at", todayIso)
+      : emptyRes(),
   ]);
 
   const todayOrders = ordersRes.data ?? [];

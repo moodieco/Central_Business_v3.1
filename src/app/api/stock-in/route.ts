@@ -32,6 +32,11 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ transactions: [] });
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("stock_in_transactions")
@@ -50,6 +55,7 @@ export async function GET() {
       )
     `
     )
+    .eq("organization_id", orgId)
     .order("created_at", { ascending: false })
     .limit(30);
 
@@ -81,15 +87,51 @@ export async function POST(request: Request) {
     );
   }
 
+  const orgId = profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const admin = createAdminClient();
   const variantIds = Array.from(new Set(parsed.data.items.map((i) => i.variant_id)));
 
-  // 1. Ensure no archived product/variant is used for Stock-In
+  // 1. Ensure every variant's parent product belongs to the caller's organization
+  const { data: orgProducts } = await admin
+    .from("products")
+    .select("id")
+    .eq("organization_id", orgId);
+  const orgProductIds = new Set(
+    (orgProducts ?? []).map((p: { id: string }) => p.id)
+  );
+
   const { data: variantRows } = await admin
     .from("product_variants")
-    .select("id, sku, is_active, products ( is_active )")
+    .select("id, sku, product_id, is_active, products ( is_active )")
     .in("id", variantIds);
 
+  const variantById = new Map(
+    (variantRows ?? []).map((v) => [v.id as string, v])
+  );
+  const invalidSkus = variantIds
+    .map((vid) => {
+      const v = variantById.get(vid);
+      if (!v || !orgProductIds.has(v.product_id as string)) {
+        return v?.sku ?? vid;
+      }
+      return null;
+    })
+    .filter((sku): sku is string => Boolean(sku));
+
+  if (invalidSkus.length > 0) {
+    return NextResponse.json(
+      {
+        error: `SKU berikut tidak ditemukan pada organisasi Anda: ${invalidSkus.join(", ")}`,
+      },
+      { status: 400 }
+    );
+  }
+
+  // 2. Ensure no archived product/variant is used for Stock-In
   const inactiveSkus = (variantRows ?? [])
     .filter((v) => {
       const prod = Array.isArray(v.products) ? v.products[0] : v.products;
@@ -106,7 +148,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Stock-In is always permitted even when HPP has not been entered in Finance yet.
+  // 3. Stock-In is always permitted even when HPP has not been entered in Finance yet.
   // Check whether product/variant HPP exists only for valuation receipt tracking.
   const referenceNo = generateReferenceNo();
   const supabase = await createClient();

@@ -132,6 +132,19 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+
+  // Verify every referenced employee belongs to this organization
+  const uniqueEmployeeIds = Array.from(new Set(parsed.data.entries.map((e) => e.employee_id)));
+  const { data: ownedEmployees } = await admin
+    .from("employees")
+    .select("id")
+    .eq("organization_id", orgId)
+    .in("id", uniqueEmployeeIds);
+  const ownedIds = new Set((ownedEmployees ?? []).map((emp) => emp.id));
+  if (uniqueEmployeeIds.some((id) => !ownedIds.has(id))) {
+    return NextResponse.json({ error: "Karyawan tidak ditemukan" }, { status: 400 });
+  }
+
   const rows = parsed.data.entries.map((e) => ({
     organization_id: orgId,
     employee_id: e.employee_id,

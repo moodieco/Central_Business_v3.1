@@ -213,9 +213,20 @@ export async function POST(request: Request) {
     const { data: existing } = await admin
       .from("production_orders")
       .select("*")
+      .eq("organization_id", orgId)
       .eq("idempotency_key", d.idempotency_key)
       .maybeSingle();
     if (existing) return NextResponse.json({ order: existing, duplicate: true });
+  }
+
+  const { data: cutterVendor } = await admin
+    .from("production_vendors")
+    .select("id")
+    .eq("id", d.cutter_vendor_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!cutterVendor) {
+    return NextResponse.json({ error: "Vendor pemotong tidak ditemukan di organisasi ini" }, { status: 400 });
   }
 
   const variantIds = Array.from(new Set(d.items.map((i) => i.variant_id)));
@@ -348,17 +359,29 @@ export async function POST(request: Request) {
   // Reserve required rolls per fabric_id atomically
   const nowIso = new Date().toISOString();
   for (const [fabId, needed] of rollNeedsByFabric.entries()) {
-    const bal = balMap.get(fabId);
-    if (bal) {
-      await admin
-        .from("fabric_balances")
-        .update({
-          available_qty: Math.max(0, Number(bal.available_qty) - needed),
-          reserved_qty: Number(bal.reserved_qty) + needed,
-          updated_at: nowIso,
-        })
-        .eq("fabric_id", fabId);
+    const { data: freshBal } = await admin
+      .from("fabric_balances")
+      .select("fabric_id, available_qty, reserved_qty")
+      .eq("fabric_id", fabId)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    if (!freshBal || Number(freshBal.available_qty) < needed) {
+      return NextResponse.json(
+        {
+          error: `Stok Inventory Fabric tidak mencukupi untuk reservasi (dibutuhkan ${needed} roll, tersedia ${Number(freshBal?.available_qty ?? 0)} roll).`,
+        },
+        { status: 400 }
+      );
     }
+    await admin
+      .from("fabric_balances")
+      .update({
+        available_qty: Number(freshBal.available_qty) - needed,
+        reserved_qty: Number(freshBal.reserved_qty) + needed,
+        updated_at: nowIso,
+      })
+      .eq("fabric_id", fabId)
+      .eq("organization_id", orgId);
 
     await admin.from("production_order_fabric_reservations").upsert(
       {
@@ -472,7 +495,8 @@ export async function PATCH(request: Request) {
     await admin
       .from("production_orders")
       .update({ status: "APPROVED", approved_by: ctx.profile.id, updated_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("organization_id", orgId);
     await admin.from("production_order_events").insert({
       organization_id: orgId,
       production_order_id: id,
@@ -504,7 +528,9 @@ export async function PATCH(request: Request) {
         reserved_qty: Number(bal.reserved_qty) + qty,
         updated_at: new Date().toISOString(),
       })
-      .eq("fabric_id", order.fabric_id);
+      .eq("fabric_id", order.fabric_id)
+      .eq("organization_id", orgId)
+      .eq("available_qty", bal.available_qty);
 
     await admin.from("fabric_movements").insert({
       organization_id: orgId,
@@ -528,7 +554,8 @@ export async function PATCH(request: Request) {
         status: "READY_TO_SEND",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("organization_id", orgId);
 
     await admin.from("production_order_events").insert({
       organization_id: orgId,
@@ -547,7 +574,8 @@ export async function PATCH(request: Request) {
         in_production_qty: order.target_qty - Number(order.completed_sewing_qty),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("organization_id", orgId);
     await admin.from("production_order_events").insert({
       organization_id: orgId,
       production_order_id: id,
@@ -566,7 +594,8 @@ export async function PATCH(request: Request) {
         in_production_qty: qty,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("organization_id", orgId);
     await admin.from("production_order_events").insert({
       organization_id: orgId,
       production_order_id: id,
@@ -598,7 +627,8 @@ export async function PATCH(request: Request) {
         in_production_qty: remainingInProd,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("organization_id", orgId);
 
     await admin.from("production_order_events").insert({
       organization_id: orgId,
@@ -610,7 +640,17 @@ export async function PATCH(request: Request) {
       notes: notes ?? null,
     });
   } else if (action === "cancel") {
-    if (Number(order.good_received_qty) > 0 || Number(order.dispatched_fabric_qty) > 0) {
+    const { data: freshOrder } = await admin
+      .from("production_orders")
+      .select("*")
+      .eq("id", id)
+      .eq("organization_id", orgId)
+      .single();
+    if (!freshOrder) return NextResponse.json({ error: "Production Order tidak ditemukan" }, { status: 404 });
+    if (freshOrder.status === "CANCELLED") {
+      return NextResponse.json({ error: "Production Order sudah dibatalkan" }, { status: 409 });
+    }
+    if (Number(freshOrder.good_received_qty) > 0 || Number(freshOrder.dispatched_fabric_qty) > 0) {
       return NextResponse.json(
         { error: "Order yang sudah memiliki pengiriman kain / penerimaan gudang tidak dapat dibatalkan langsung" },
         { status: 409 }
@@ -620,9 +660,11 @@ export async function PATCH(request: Request) {
     const { data: reservations } = await admin
       .from("production_order_fabric_reservations")
       .select("*")
-      .eq("production_order_id", id);
+      .eq("production_order_id", id)
+      .eq("organization_id", orgId);
 
     for (const resv of reservations ?? []) {
+      if (Number(resv.released_qty) > 0) continue;
       const remRes = Math.max(0, Number(resv.reserved_qty) - Number(resv.dispatched_qty) - Number(resv.released_qty));
       if (remRes <= 0) continue;
       const { data: bal } = await admin
@@ -639,24 +681,28 @@ export async function PATCH(request: Request) {
             available_qty: Number(bal.available_qty) + remRes,
             updated_at: nowIso,
           })
-          .eq("fabric_id", resv.fabric_id);
+          .eq("fabric_id", resv.fabric_id)
+          .eq("organization_id", orgId)
+          .eq("reserved_qty", bal.reserved_qty);
       }
       await admin
         .from("production_order_fabric_reservations")
         .update({ released_qty: Number(resv.released_qty) + remRes, updated_at: nowIso })
-        .eq("id", resv.id);
+        .eq("id", resv.id)
+        .eq("organization_id", orgId)
+        .eq("released_qty", 0);
       await admin.from("fabric_movements").insert({
         organization_id: orgId,
-        movement_code: `REL-${order.po_number}-${String(resv.fabric_id).slice(0, 4)}-${Date.now().toString().slice(-4)}`,
+        movement_code: `REL-${freshOrder.po_number}-${String(resv.fabric_id).slice(0, 4)}-${Date.now().toString().slice(-4)}`,
         fabric_id: resv.fabric_id,
         movement_type: "DEALLOCATE",
         qty_delta: remRes,
         bucket_from: "RESERVED",
         bucket_to: "AVAILABLE",
         reference_type: "production_order",
-        reference_id: order.id,
-        production_order_id: order.id,
-        notes: `Pembatalan ${order.po_number}: kembalikan reserve ${remRes} roll`,
+        reference_id: freshOrder.id,
+        production_order_id: freshOrder.id,
+        notes: `Pembatalan ${freshOrder.po_number}: kembalikan reserve ${remRes} roll`,
         created_by: ctx.profile.id,
       });
     }
@@ -664,7 +710,9 @@ export async function PATCH(request: Request) {
     await admin
       .from("production_orders")
       .update({ status: "CANCELLED", updated_at: nowIso })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("organization_id", orgId)
+      .neq("status", "CANCELLED");
     await admin.from("production_order_events").insert({
       organization_id: orgId,
       production_order_id: id,

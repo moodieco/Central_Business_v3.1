@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CashBankPage() {
   const ctx = await requireAppAccess("finance", "finance:read");
+  const orgId = ctx.profile.organization_id;
   const hasPayrollAccess =
     ctx.accessibleApps.some((a) => a.key === "payroll") ||
     ctx.permissions.includes("finance.payroll.view");
@@ -14,13 +15,30 @@ export default async function CashBankPage() {
     ctx.permissions.includes("finance.sensitive.view") ||
     ctx.permissions.includes("finance.prive.manage");
 
+  if (!orgId) {
+    return (
+      <CashBankManager
+        accounts={[]}
+        reconciliations={[]}
+        transactions={[]}
+        canWrite={ctx.permissions.includes("finance:write")}
+        migrationReady
+      />
+    );
+  }
+
   const admin = createAdminClient();
 
   const [accRes, reconRes, txRes] = await Promise.all([
-    admin.from("finance_accounts").select("*").order("code"),
+    admin
+      .from("finance_accounts")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("code"),
     admin
       .from("bank_reconciliations")
       .select("*, finance_accounts ( name, code )")
+      .eq("finance_accounts.organization_id", orgId)
       .order("created_at", { ascending: false })
       .limit(30),
     admin
@@ -28,6 +46,7 @@ export default async function CashBankPage() {
       .select(
         "id, transaction_code, type, account_id, destination_account_id, category, amount, transaction_date, counterparty_name, description, attachment_name, approval_status, account:finance_accounts!finance_transactions_account_id_fkey(name, code), dest:finance_accounts!finance_transactions_destination_account_id_fkey(name, code)"
       )
+      .eq("organization_id", orgId)
       .order("transaction_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(500),

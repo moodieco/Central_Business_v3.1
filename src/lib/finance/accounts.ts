@@ -13,14 +13,19 @@ export type SupportedFinanceTxType =
 
 export async function adjustFinanceAccountBalance(params: {
   admin: DbClient;
+  organizationId: string;
   accountId: string;
   delta: number;
 }): Promise<{ ok: true; before: number; after: number; accountName: string } | { ok: false; error: string }> {
-  const { admin, accountId, delta } = params;
+  const { admin, organizationId, accountId, delta } = params;
+  if (!organizationId) {
+    return { ok: false, error: "Akun kas/bank tidak ditemukan" };
+  }
   const { data: acc, error: accErr } = await admin
     .from("finance_accounts")
     .select("id, name, current_balance, is_active")
     .eq("id", accountId)
+    .eq("organization_id", organizationId)
     .single();
 
   if (accErr || !acc) {
@@ -44,7 +49,8 @@ export async function adjustFinanceAccountBalance(params: {
   let query = admin
     .from("finance_accounts")
     .update({ current_balance: Math.max(0, after), updated_at: new Date().toISOString() })
-    .eq("id", acc.id);
+    .eq("id", acc.id)
+    .eq("organization_id", organizationId);
 
   if (delta < 0) {
     query = query.gte("current_balance", Math.abs(delta) - 0.01);
@@ -85,11 +91,14 @@ export async function recordLinkedFinanceTransaction(params: {
   if (params.amount <= 0) return { data: null, error: null };
 
   if (params.idempotencyKey) {
-    const { data: existing } = await admin
+    let existingQuery = admin
       .from("finance_transactions")
       .select("id, transaction_code")
-      .eq("idempotency_key", params.idempotencyKey)
-      .maybeSingle();
+      .eq("idempotency_key", params.idempotencyKey);
+    if (params.organizationId) {
+      existingQuery = existingQuery.eq("organization_id", params.organizationId);
+    }
+    const { data: existing } = await existingQuery.maybeSingle();
     if (existing) return { data: existing, error: null };
   }
 

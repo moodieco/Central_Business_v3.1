@@ -143,17 +143,24 @@ export async function createClient() {
         email: string | null;
         last_sign_in_at: string | null;
         raw_user_meta_data: Record<string, unknown> | null;
+        session_version: number | null;
       }>(
-        `SELECT id, email, last_sign_in_at, raw_user_meta_data FROM auth.users WHERE id = $1 LIMIT 1`,
+        `SELECT u.id, u.email, u.last_sign_in_at, u.raw_user_meta_data,
+                p.session_version
+         FROM auth.users u
+         LEFT JOIN public.profiles p ON p.id = u.id
+         WHERE u.id = $1
+         LIMIT 1`,
         [payload.sub]
       );
       const row = res.rows[0];
       if (!row) {
-        return {
-          id: payload.sub,
-          email: payload.email ?? null,
-          last_sign_in_at: null,
-        };
+        return null;
+      }
+      // Server-side session revocation: a token minted before logout or a
+      // password change carries an older `ver` and is rejected here.
+      if (Number(payload.ver ?? 0) !== Number(row.session_version ?? 0)) {
+        return null;
       }
       return {
         id: row.id,

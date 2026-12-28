@@ -379,11 +379,11 @@ export function FinanceTransactionsManager({
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
           Jalankan migrasi{" "}
           <code className="font-mono font-semibold">
-            supabase/migrations/0003_finance_hpp_accounting_payroll.sql
+            db/migrations/0003_finance_hpp_accounting_payroll.sql
           </code>{" "}
           dan{" "}
           <code className="font-mono font-semibold">
-            supabase/migrations/0012_eval_16_12_26.sql
+            db/migrations/0012_eval_16_12_26.sql
           </code>{" "}
           terlebih dahulu.
         </div>

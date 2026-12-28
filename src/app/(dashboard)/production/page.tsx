@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/db/server";
 import { requireAppAccess } from "@/lib/core/context";
 import { PageHeader } from "@/components/kit/page-header";
@@ -18,8 +19,9 @@ export default async function ProductionDashboardPage({
   searchParams: Promise<{ start?: string; end?: string; vendor_id?: string }>;
 }) {
   const ctx = await requireAppAccess("production", "production.view");
-  const { start, end, vendor_id } = await searchParams;
   const orgId = ctx.profile.organization_id;
+  if (!orgId) notFound();
+  const { start, end, vendor_id } = await searchParams;
   const admin = createAdminClient();
 
   let ordersQuery = admin
@@ -27,10 +29,10 @@ export default async function ProductionDashboardPage({
     .select(
       "id, po_number, order_date, target_date, vendor_id, target_qty, cut_completed_qty, cmt_dispatched_qty, in_production_qty, completed_sewing_qty, good_received_qty, defect_qty, shortage_qty, status, production_order_items ( id, estimated_fabric_qty, target_qty, cut_completed_qty, cmt_dispatched_qty, completed_sewing_qty, good_received_qty, defect_qty, shortage_qty, product_name )"
     )
+    .eq("organization_id", orgId)
     .order("order_date", { ascending: false })
     .limit(500);
 
-  if (orgId) ordersQuery = ordersQuery.eq("organization_id", orgId);
   if (start) ordersQuery = ordersQuery.gte("order_date", start);
   if (end) ordersQuery = ordersQuery.lte("order_date", end);
   if (vendor_id) ordersQuery = ordersQuery.eq("vendor_id", vendor_id);
@@ -38,26 +40,28 @@ export default async function ProductionDashboardPage({
   const [ordersRes, fabricBalRes, procRes, vendorsRes, costsRes, eventsRes, layoutRes] =
     await Promise.all([
       ordersQuery,
-      orgId
-        ? admin.from("fabric_balances").select("available_qty, reserved_qty, in_vendor_qty").eq("organization_id", orgId)
-        : Promise.resolve({ data: [], error: null }),
-      orgId
-        ? admin.from("fabric_procurement_items").select("ordered_qty, fabric_procurements!inner(organization_id)").eq("fabric_procurements.organization_id", orgId)
-        : Promise.resolve({ data: [], error: null }),
-      orgId
-        ? admin.from("production_vendors").select("id, name").eq("organization_id", orgId)
-        : Promise.resolve({ data: [], error: null }),
-      orgId
-        ? admin.from("production_costs").select("actual_amount, posted_status").eq("organization_id", orgId)
-        : Promise.resolve({ data: [], error: null }),
-      orgId
-        ? admin
-            .from("production_order_events")
-            .select("id, event_label, quantity, created_at, production_orders ( po_number )")
-            .eq("organization_id", orgId)
-            .order("created_at", { ascending: false })
-            .limit(20)
-        : Promise.resolve({ data: [], error: null }),
+      admin
+        .from("fabric_balances")
+        .select("available_qty, reserved_qty, in_vendor_qty")
+        .eq("organization_id", orgId),
+      admin
+        .from("fabric_procurement_items")
+        .select("ordered_qty, fabric_procurements!inner(organization_id)")
+        .eq("fabric_procurements.organization_id", orgId),
+      admin
+        .from("production_vendors")
+        .select("id, name")
+        .eq("organization_id", orgId),
+      admin
+        .from("production_costs")
+        .select("actual_amount, posted_status")
+        .eq("organization_id", orgId),
+      admin
+        .from("production_order_events")
+        .select("id, event_label, quantity, created_at, production_orders ( po_number )")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: false })
+        .limit(20),
       admin
         .from("dashboard_widget_layouts")
         .select("layout")

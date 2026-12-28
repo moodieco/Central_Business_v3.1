@@ -365,9 +365,9 @@ export function ControlRolesManager({
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
           Jalankan migrasi{" "}
           <code className="font-mono font-semibold">
-            supabase/migrations/0011_user_corrections_reconciliation.sql
+            db/migrations/0011_user_corrections_reconciliation.sql
           </code>{" "}
-          di Supabase SQL Editor untuk mengaktifkan manajemen role dinamis.
+          untuk mengaktifkan manajemen role dinamis.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

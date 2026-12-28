@@ -48,6 +48,10 @@ export async function POST(request: Request) {
   }
 
   const profile = ctx.profile;
+  const orgId = profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
   const qtyByVariant = new Map<string, number>();
   for (const item of parsed.data.items) {
     qtyByVariant.set(
@@ -59,9 +63,16 @@ export async function POST(request: Request) {
   const variantIds = Array.from(qtyByVariant.keys());
   const admin = createAdminClient();
 
+  // product_variants has no organization_id; scope via parent products.
+  const { data: orgProducts } = await admin
+    .from("products")
+    .select("id")
+    .eq("organization_id", orgId);
+  const orgProductIds = new Set((orgProducts ?? []).map((p: { id: string }) => p.id));
+
   const { data: variants, error: varError } = await admin
     .from("product_variants")
-    .select("id, sku, is_active, inventory_balances ( available_qty )")
+    .select("id, sku, product_id, is_active, inventory_balances ( available_qty )")
     .in("id", variantIds);
 
   if (varError) {
@@ -78,6 +89,7 @@ export async function POST(request: Request) {
         {
           id: v.id,
           sku: v.sku,
+          product_id: v.product_id,
           is_active: v.is_active,
           available_qty: bal?.available_qty ?? 0,
         },
@@ -88,7 +100,7 @@ export async function POST(request: Request) {
   let totalOutQty = 0;
   for (const [variantId, qty] of qtyByVariant.entries()) {
     const info = variantMap.get(variantId);
-    if (!info || !info.is_active) {
+    if (!info || !info.is_active || !orgProductIds.has(info.product_id)) {
       return NextResponse.json(
         { error: "Salah satu SKU tidak ditemukan atau nonaktif" },
         { status: 400 }
@@ -113,6 +125,7 @@ export async function POST(request: Request) {
     .insert({
       session_code: sessionCode,
       user_id: profile.id,
+      organization_id: orgId,
       destination: parsed.data.destination || "Manual Stock Out",
       status: "completed",
       total_scanned: totalOutQty,
@@ -178,6 +191,7 @@ export async function POST(request: Request) {
       reference_type: "outbound_manual",
       reference_id: session.id,
       session_id: session.id,
+      organization_id: orgId,
       user_id: profile.id,
       notes: parsed.data.notes || parsed.data.destination || "Stock Out Manual",
     });

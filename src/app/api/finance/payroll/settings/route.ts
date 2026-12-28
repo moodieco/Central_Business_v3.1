@@ -32,7 +32,7 @@ const salaryConfigSchema = z.object({
 export async function GET() {
   const ctx = await getUserPlatformContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!ctx.permissions.includes("finance.payroll.salary.manage") && !ctx.permissions.includes("finance.payroll.view")) {
+  if (!ctx.permissions.includes("finance.payroll.salary.manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const orgId = ctx.profile.organization_id;
@@ -74,6 +74,18 @@ export async function POST(request: Request) {
 
   const d = parsed.data;
   const admin = createAdminClient();
+
+  // Verify the employee belongs to this organization before storing salary config
+  const { data: employee } = await admin
+    .from("employees")
+    .select("id")
+    .eq("id", d.employee_id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!employee) {
+    return NextResponse.json({ error: "Karyawan tidak ditemukan" }, { status: 404 });
+  }
+
   const cleanUserNotes = (d.notes ?? "").replace(/\[MINGGUAN\]\s*/g, "").trim();
   const dbPaymentMethod = d.payment_method === "WEEKLY_FIXED" ? "MONTHLY_FIXED" : d.payment_method;
   const storedNotes =

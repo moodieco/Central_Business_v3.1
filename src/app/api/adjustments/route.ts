@@ -12,7 +12,8 @@ const createAdjustmentSchema = z.union([
           physical_qty: z.coerce.number().int().min(0),
         })
       )
-      .min(1),
+      .min(1)
+      .max(100),
     reason: z.string().trim().min(2).max(120),
     notes: z.string().trim().max(300).optional().nullable(),
   }),
@@ -38,6 +39,11 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ adjustments: [] });
+  }
+
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("stock_adjustments")
@@ -49,6 +55,7 @@ export async function GET() {
       approver:profiles!stock_adjustments_approved_by_fkey ( full_name )
     `
     )
+    .eq("organization_id", orgId)
     .order("created_at", { ascending: false })
     .limit(50);
 
@@ -68,6 +75,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const profile = ctx.profile;
+  const orgId = profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
 
   const body = await request.json().catch(() => null);
   const parsed = createAdjustmentSchema.safeParse(body);
@@ -78,11 +89,37 @@ export async function POST(request: Request) {
     );
   }
 
-  const itemList = "items" in parsed.data
-    ? parsed.data.items
-    : [{ variant_id: parsed.data.variant_id, physical_qty: parsed.data.physical_qty }];
+  const itemList: Array<{ variant_id: string; physical_qty: number }> =
+    "items" in parsed.data
+      ? parsed.data.items
+      : [{ variant_id: parsed.data.variant_id, physical_qty: parsed.data.physical_qty }];
 
   const supabase = createAdminClient();
+
+  // Verify every target variant belongs to the caller's organization.
+  const { data: orgProducts } = await supabase
+    .from("products")
+    .select("id")
+    .eq("organization_id", orgId);
+  const orgProductIds = new Set((orgProducts ?? []).map((p: { id: string }) => p.id));
+  const variantIds = Array.from(new Set(itemList.map((i) => i.variant_id)));
+  const { data: variantRows } = await supabase
+    .from("product_variants")
+    .select("id, sku, product_id")
+    .in("id", variantIds);
+  const variantOrgMap = new Map(
+    (variantRows ?? []).map((v) => [v.id as string, orgProductIds.has(v.product_id as string)])
+  );
+  const invalidSkus = variantIds
+    .filter((vid) => !variantOrgMap.get(vid))
+    .map((vid) => (variantRows ?? []).find((v) => v.id === vid)?.sku ?? vid);
+  if (invalidSkus.length > 0) {
+    return NextResponse.json(
+      { error: `SKU berikut tidak ditemukan pada organisasi Anda: ${invalidSkus.join(", ")}` },
+      { status: 400 }
+    );
+  }
+
   const created = [];
   for (const item of itemList) {
     const { data: bal } = await supabase
@@ -110,6 +147,7 @@ export async function POST(request: Request) {
         reason: parsed.data.reason,
         notes: parsed.data.notes || null,
         requested_by: profile.id,
+        organization_id: orgId,
       })
       .select()
       .single();
@@ -129,9 +167,12 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const profile = ctx.profile;
+  const orgId = profile.organization_id;
+  // Authorization must be driven by effective RBAC permissions, not raw role strings.
   const canApprove =
-    ["owner", "super_manager", "super_admin", "admin", "manager_warehouse"].includes(profile.role) ||
-    ctx.permissions.includes("users:manage");
+    ctx.permissions.includes("users:manage") ||
+    ctx.approvalPermissions.includes("users:manage") ||
+    ctx.approvalPermissions.includes("transactions:read");
   if (!canApprove) {
     return NextResponse.json(
       { error: "Hanya Owner, Super Manager, Admin, atau Manager Warehouse yang dapat menyetujui adjustment" },
@@ -145,7 +186,23 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Payload tidak valid" }, { status: 400 });
   }
 
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const supabase = createAdminClient();
+
+  // Verify the adjustment row belongs to the caller's organization before resolving.
+  const { data: existingAdjustment } = await supabase
+    .from("stock_adjustments")
+    .select("id")
+    .eq("id", parsed.data.id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!existingAdjustment) {
+    return NextResponse.json({ error: "Adjustment tidak ditemukan" }, { status: 404 });
+  }
+
   const { data, error } = await supabase.rpc("resolve_stock_adjustment", {
     p_adjustment_id: parsed.data.id,
     p_approver_id: profile.id,

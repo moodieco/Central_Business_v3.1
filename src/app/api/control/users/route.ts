@@ -93,33 +93,62 @@ export async function GET(request: Request) {
   const pageSize = Math.min(100, Math.max(10, Number(searchParams.get("pageSize") ?? 50)));
   const search = (searchParams.get("search") ?? "").trim().toLowerCase();
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({
+      users: [],
+      total: 0,
+      page,
+      pageSize,
+      userRoles: [],
+      userAppAccess: [],
+      userPermissionOverrides: [],
+      employees: [],
+    });
+  }
+
   const admin = createAdminClient();
 
-  const [usersRes, userRolesRes, appAccessRes, overridesRes, employeesRes, authListRes] =
-    await Promise.all([
-      admin
-        .from("profiles")
-        .select("id, full_name, role, is_active, organization_id, employee_code, created_at, updated_at"),
-      admin.from("user_roles").select("user_id, role_id"),
-      admin.from("user_app_access").select("user_id, app_key, has_access"),
-      admin.from("user_permission_overrides").select("user_id, app_key, permission, effect"),
-      admin
-        .from("employees")
-        .select("id, employee_code, full_name, email, worker_type, profile_id, is_active")
-        .eq("is_active", true)
-        .order("full_name", { ascending: true }),
-      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-    ]);
+  const [usersRes, employeesRes, authListRes] = await Promise.all([
+    admin
+      .from("profiles")
+      .select("id, full_name, role, is_active, organization_id, employee_code, created_at, updated_at")
+      .eq("organization_id", orgId),
+    admin
+      .from("employees")
+      .select("id, employee_code, full_name, email, worker_type, profile_id, is_active")
+      .eq("organization_id", orgId)
+      .eq("is_active", true)
+      .order("full_name", { ascending: true }),
+    admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+  ]);
 
   if (usersRes.error) {
     return NextResponse.json({ error: usersRes.error.message }, { status: 500 });
   }
 
+  const orgUserIds = new Set((usersRes.data ?? []).map((u) => u.id as string));
+
+  // Scope RBAC tables to users that belong to the caller's organization.
+  const [userRolesRes, appAccessRes, overridesRes] = await Promise.all([
+    orgUserIds.size > 0
+      ? admin.from("user_roles").select("user_id, role_id").in("user_id", Array.from(orgUserIds))
+      : Promise.resolve({ data: [], error: null }),
+    orgUserIds.size > 0
+      ? admin.from("user_app_access").select("user_id, app_key, has_access").in("user_id", Array.from(orgUserIds))
+      : Promise.resolve({ data: [], error: null }),
+    orgUserIds.size > 0
+      ? admin.from("user_permission_overrides").select("user_id, app_key, permission, effect").in("user_id", Array.from(orgUserIds))
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
   const authMap = new Map(
-    (authListRes.data?.users ?? []).map((au) => [
-      au.id,
-      { email: au.email ?? null, last_sign_in_at: au.last_sign_in_at ?? null },
-    ])
+    (authListRes.data?.users ?? [])
+      .filter((au) => orgUserIds.has(au.id))
+      .map((au) => [
+        au.id,
+        { email: au.email ?? null, last_sign_in_at: au.last_sign_in_at ?? null },
+      ])
   );
 
   const enrichedAll = (usersRes.data ?? [])
@@ -183,12 +212,19 @@ export async function POST(request: Request) {
     );
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+  const callerIsOwner = ctx.profile.role === "owner";
+
   try {
     const admin = createAdminClient();
     const { data: emp, error: empErr } = await admin
       .from("employees")
       .select("id, full_name, employee_code, worker_type, profile_id, is_active")
       .eq("id", parsed.data.employee_id)
+      .eq("organization_id", orgId)
       .single();
 
     if (empErr || !emp || !emp.is_active) {
@@ -206,6 +242,28 @@ export async function POST(request: Request) {
 
     const rawRole = parsed.data.role ?? emp.worker_type;
     const assignedRole = BUILTIN_ENUM_ROLES.has(rawRole) ? rawRole : "staff_warehouse";
+
+    if (!callerIsOwner) {
+      if (assignedRole === "owner") {
+        return NextResponse.json(
+          { error: "Hanya Owner yang dapat menetapkan role owner" },
+          { status: 403 }
+        );
+      }
+      const requestedRoleIds = parsed.data.role_ids;
+      if (requestedRoleIds && requestedRoleIds.length > 0) {
+        const { data: roleRows } = await admin
+          .from("roles")
+          .select("id, code")
+          .in("id", requestedRoleIds);
+        if ((roleRows ?? []).some((r) => r.code === "owner")) {
+          return NextResponse.json(
+            { error: "Hanya Owner yang dapat menetapkan role owner" },
+            { status: 403 }
+          );
+        }
+      }
+    }
 
     const { data, error } = await admin.auth.admin.createUser({
       email: parsed.data.email,
@@ -231,7 +289,7 @@ export async function POST(request: Request) {
       .update({
         full_name: emp.full_name,
         role: assignedRole,
-        organization_id: ctx.profile.organization_id ?? null,
+        organization_id: orgId,
         employee_code: emp.employee_code,
       })
       .eq("id", userId);
@@ -243,7 +301,8 @@ export async function POST(request: Request) {
         email: parsed.data.email,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", emp.id);
+      .eq("id", emp.id)
+      .eq("organization_id", orgId);
 
     if (parsed.data.role_ids && parsed.data.role_ids.length > 0) {
       await admin.from("user_roles").insert(
@@ -313,7 +372,77 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+  const callerIsOwner = ctx.profile.role === "owner";
   const admin = createAdminClient();
+
+  // Target profile must belong to the caller's organization.
+  const { data: targetProfile } = await admin
+    .from("profiles")
+    .select("id, role, organization_id, is_active")
+    .eq("id", parsed.data.id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!targetProfile) {
+    return NextResponse.json({ error: "User tidak ditemukan" }, { status: 404 });
+  }
+
+  const targetIsOwner = targetProfile.role === "owner";
+
+  // Privilege escalation / owner-account protection.
+  if (!callerIsOwner) {
+    if (targetIsOwner) {
+      if (parsed.data.action === "set_password") {
+        return NextResponse.json(
+          { error: "Hanya Owner yang dapat mereset password akun owner" },
+          { status: 403 }
+        );
+      }
+      if (
+        (parsed.data.role !== undefined && parsed.data.role !== targetProfile.role) ||
+        parsed.data.role_ids !== undefined
+      ) {
+        return NextResponse.json(
+          { error: "Hanya Owner yang dapat mengubah role akun owner" },
+          { status: 403 }
+        );
+      }
+      if (parsed.data.is_active === false) {
+        return NextResponse.json(
+          { error: "Hanya Owner yang dapat menonaktifkan akun owner" },
+          { status: 403 }
+        );
+      }
+      if (parsed.data.email !== undefined) {
+        return NextResponse.json(
+          { error: "Hanya Owner yang dapat mengubah email akun owner" },
+          { status: 403 }
+        );
+      }
+    }
+    if (parsed.data.role === "owner") {
+      return NextResponse.json(
+        { error: "Hanya Owner yang dapat menetapkan role owner" },
+        { status: 403 }
+      );
+    }
+    const assignedRoleIds = parsed.data.role_ids;
+    if (assignedRoleIds && assignedRoleIds.length > 0) {
+      const { data: roleRows } = await admin
+        .from("roles")
+        .select("id, code")
+        .in("id", assignedRoleIds);
+      if ((roleRows ?? []).some((r) => r.code === "owner")) {
+        return NextResponse.json(
+          { error: "Hanya Owner yang dapat menetapkan role owner" },
+          { status: 403 }
+        );
+      }
+    }
+  }
 
   if (parsed.data.action === "set_password") {
     if (!parsed.data.password || parsed.data.password.length < 6) {
@@ -365,7 +494,8 @@ export async function PATCH(request: Request) {
     const { error } = await admin
       .from("profiles")
       .update(profilePatch)
-      .eq("id", parsed.data.id);
+      .eq("id", parsed.data.id)
+      .eq("organization_id", orgId);
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -385,19 +515,21 @@ export async function PATCH(request: Request) {
     let empRes = await admin
       .from("employees")
       .update(empPatch)
-      .eq("profile_id", parsed.data.id);
+      .eq("profile_id", parsed.data.id)
+      .eq("organization_id", orgId);
     if (empRes.error && empRes.error.message.includes("role_name")) {
       const { role_name: _rn, ...fallbackEmp } = empPatch;
-      await admin.from("employees").update(fallbackEmp).eq("profile_id", parsed.data.id);
+      await admin.from("employees").update(fallbackEmp).eq("profile_id", parsed.data.id).eq("organization_id", orgId);
     }
     if (parsed.data.employee_code) {
       let byCode = await admin
         .from("employees")
         .update(empPatch)
-        .eq("employee_code", parsed.data.employee_code);
+        .eq("employee_code", parsed.data.employee_code)
+        .eq("organization_id", orgId);
       if (byCode.error && byCode.error.message.includes("role_name")) {
         const { role_name: _rn, ...fallbackEmp } = empPatch;
-        await admin.from("employees").update(fallbackEmp).eq("employee_code", parsed.data.employee_code);
+        await admin.from("employees").update(fallbackEmp).eq("employee_code", parsed.data.employee_code).eq("organization_id", orgId);
       }
     }
   }

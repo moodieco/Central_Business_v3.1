@@ -96,6 +96,13 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") ?? "").trim().toLowerCase();
 
   const admin = createAdminClient();
+  // product_variants has no organization_id: scope to products owned by this org
+  const { data: orgProducts } = await admin
+    .from("products")
+    .select("id")
+    .eq("organization_id", orgId);
+  const orgProductIds = (orgProducts ?? []).map((p) => p.id);
+
   const [ordersRes, vendorsRes, tariffsSettingRes, costsRes, procRes, variantsRes, accRes] =
     await Promise.all([
       admin
@@ -150,10 +157,16 @@ export async function GET(request: Request) {
         .order("purchase_date", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(150),
-      admin.from("product_variants").select("id, product_id"),
+      orgProductIds.length > 0
+        ? admin
+            .from("product_variants")
+            .select("id, product_id")
+            .in("product_id", orgProductIds)
+        : Promise.resolve({ data: [] as { id: string; product_id: string }[], error: null }),
       admin
         .from("finance_accounts")
         .select("id, code, name, account_type, current_balance")
+        .eq("organization_id", orgId)
         .eq("is_active", true)
         .order("code"),
     ]);
@@ -366,8 +379,21 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      const { data: payAccount } = await admin
+        .from("finance_accounts")
+        .select("id")
+        .eq("id", d.account_id)
+        .eq("organization_id", orgId)
+        .maybeSingle();
+      if (!payAccount) {
+        return NextResponse.json(
+          { error: "Akun kas/bank tidak ditemukan" },
+          { status: 404 }
+        );
+      }
       const balRes = await adjustFinanceAccountBalance({
         admin,
+        organizationId: orgId,
         accountId: d.account_id,
         delta: -payNow,
       });
@@ -400,7 +426,8 @@ export async function POST(request: Request) {
             `Biaya aktual pembelian kain ${proc.procurement_no}`,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", payableId);
+        .eq("id", payableId)
+        .eq("organization_id", orgId);
     } else {
       const { data: apRow } = await admin
         .from("accounts_payable")
@@ -470,6 +497,7 @@ export async function POST(request: Request) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", proc.id)
+      .eq("organization_id", orgId)
       .select()
       .single();
 
@@ -595,8 +623,21 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    const { data: payAccount } = await admin
+      .from("finance_accounts")
+      .select("id")
+      .eq("id", d.account_id)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    if (!payAccount) {
+      return NextResponse.json(
+        { error: "Akun kas/bank tidak ditemukan" },
+        { status: 404 }
+      );
+    }
     const balRes = await adjustFinanceAccountBalance({
       admin,
+      organizationId: orgId,
       accountId: d.account_id,
       delta: -payNow,
     });
@@ -611,8 +652,59 @@ export async function POST(request: Request) {
       .from("production_vendors")
       .select("name")
       .eq("id", po.vendor_id)
+      .eq("organization_id", orgId)
       .maybeSingle();
     if (v?.name) vendorName = v.name;
+  }
+
+  // Reconcile: supersede existing active cost rows for the same categories on this PO.
+  // Actual cost input is the authoritative figure — it must replace auto-generated
+  // obligations (cutting verification / CMT allocation) and previous actual entries
+  // instead of stacking on top of them (which double-counted the PO total).
+  const affectedCategories = Array.from(new Set(entries.map((e) => e.cost_category)));
+  const { data: priorCosts } = await admin
+    .from("production_costs")
+    .select("id, cost_category, payable_id, actual_amount")
+    .eq("organization_id", orgId)
+    .eq("production_order_id", po.id)
+    .in("cost_category", affectedCategories)
+    .neq("posted_status", "REVERSED");
+
+  const supersededIds: string[] = [];
+  const cancelledPayables = new Set<string>();
+  for (const prior of priorCosts ?? []) {
+    await admin
+      .from("production_costs")
+      .update({ posted_status: "REVERSED", billing_status: "REVERSED" })
+      .eq("id", prior.id)
+      .eq("organization_id", orgId);
+    supersededIds.push(String(prior.id));
+
+    const priorPayableId = prior.payable_id ? String(prior.payable_id) : null;
+    if (priorPayableId && !cancelledPayables.has(priorPayableId)) {
+      const { data: apRow } = await admin
+        .from("accounts_payable")
+        .select("id, paid_amount, status")
+        .eq("id", priorPayableId)
+        .eq("organization_id", orgId)
+        .maybeSingle();
+      if (
+        apRow &&
+        Number(apRow.paid_amount ?? 0) === 0 &&
+        ["unpaid", "pending_cost", "draft", "overdue"].includes(String(apRow.status))
+      ) {
+        await admin
+          .from("accounts_payable")
+          .update({
+            status: "cancelled",
+            notes: `Dibatalkan: digantikan biaya aktual PO ${po.po_number}`,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", priorPayableId)
+          .eq("organization_id", orgId);
+        cancelledPayables.add(priorPayableId);
+      }
+    }
   }
 
   // Create ONE combined AP bill for this PO actual cost submission so it matches History grouped by PO
@@ -783,6 +875,7 @@ export async function PATCH(request: Request) {
         description: d.description ?? existing.description,
       })
       .eq("id", existing.id)
+      .eq("organization_id", orgId)
       .select()
       .single();
     if (error)
@@ -793,6 +886,7 @@ export async function PATCH(request: Request) {
         .from("production_costs")
         .select("actual_amount")
         .eq("payable_id", existing.payable_id)
+        .eq("organization_id", orgId)
         .neq("posted_status", "REVERSED");
       const newApTotal = (siblingCosts ?? []).reduce(
         (s, x) => s + Number(x.actual_amount || 0),
@@ -802,7 +896,8 @@ export async function PATCH(request: Request) {
         await admin
           .from("accounts_payable")
           .update({ total_amount: newApTotal, updated_at: new Date().toISOString() })
-          .eq("id", existing.payable_id);
+          .eq("id", existing.payable_id)
+          .eq("organization_id", orgId);
       }
     }
 
@@ -847,6 +942,7 @@ export async function PATCH(request: Request) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id)
+      .eq("organization_id", orgId)
       .select()
       .single();
     if (error)
@@ -866,7 +962,8 @@ export async function PATCH(request: Request) {
               : "unpaid",
           updated_at: new Date().toISOString(),
         })
-        .eq("id", existing.payable_id);
+        .eq("id", existing.payable_id)
+        .eq("organization_id", orgId);
     }
 
     await recordAuditLog({
@@ -901,7 +998,8 @@ export async function PATCH(request: Request) {
     await admin
       .from("production_costs")
       .update({ posted_status: "REVERSED" })
-      .eq("id", existing.id);
+      .eq("id", existing.id)
+      .eq("organization_id", orgId);
 
     await recordAuditLog({
       userId: ctx.profile.id,

@@ -1,9 +1,24 @@
+import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/db/server";
 import { requireAppAccess } from "@/lib/core/context";
 import { PaginationBar } from "@/components/kit/pagination-bar";
 import { FinanceTransactionsManager } from "@/components/finance/FinanceTransactionsManager";
 
 export const dynamic = "force-dynamic";
+
+function sanitizeOrSearchTerm(raw: string): string {
+  return raw
+    .replace(/\\/g, "\\\\")
+    .replace(/%/g, "\\%")
+    .replace(/_/g, "\\_")
+    .replace(/,/g, " ")
+    .replace(/[()]/g, " ")
+    .trim();
+}
+
+function sanitizeOrValue(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, "");
+}
 
 export default async function FinanceTransactionsPage({
   searchParams,
@@ -19,6 +34,8 @@ export default async function FinanceTransactionsPage({
   }>;
 }) {
   const ctx = await requireAppAccess("finance", "finance:read");
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) notFound();
   const hasPayrollAccess =
     ctx.accessibleApps.some((a) => a.key === "payroll") ||
     ctx.permissions.includes("finance.payroll.view");
@@ -28,15 +45,21 @@ export default async function FinanceTransactionsPage({
     ctx.profile.role === "owner" ||
     ctx.permissions.includes("finance.sensitive.view") ||
     ctx.permissions.includes("finance.prive.manage");
+  // Users who can see every row; others get hidden rows removed before
+  // search/count so search cannot be used as a disclosure oracle.
+  const hasFullVisibility = hasPayrollAccess && canViewSensitive;
 
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const filterType = sp.type ?? "ALL";
-  const filterAccountId = sp.accountId ?? "ALL";
+  const rawAccountId = (sp.accountId ?? "ALL").trim();
+  const filterAccountId =
+    rawAccountId === "ALL" ? "ALL" : sanitizeOrValue(rawAccountId) || "ALL";
   const filterStatus = sp.status ?? "ALL";
   const filterDateFrom = sp.dateFrom ?? "";
   const filterDateTo = sp.dateTo ?? "";
-  const filterSearch = (sp.search ?? "").trim();
+  const filterSearchInput = (sp.search ?? "").trim();
+  const filterSearch = sanitizeOrSearchTerm(filterSearchInput);
 
   const pageSize = 50;
   const from = (page - 1) * pageSize;
@@ -72,9 +95,12 @@ export default async function FinanceTransactionsPage({
       "id, transaction_code, type, account_id, destination_account_id, category, amount, transaction_date, counterparty_name, description, attachment_name, attachment_url, approval_status, is_censored, created_at, account:finance_accounts!finance_transactions_account_id_fkey(name, code), dest:finance_accounts!finance_transactions_destination_account_id_fkey(name, code)",
       { count: "exact" }
     )
+    .eq("organization_id", orgId)
     .order("transaction_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .range(from, to);
+    .order("created_at", { ascending: false });
+  // Non-privileged viewers need every matching row fetched so hidden rows can
+  // be stripped before search results are counted or paginated.
+  if (hasFullVisibility) txQuery = txQuery.range(from, to);
 
   txQuery = applyFilters(txQuery);
 
@@ -83,6 +109,7 @@ export default async function FinanceTransactionsPage({
     admin
       .from("finance_accounts")
       .select("id, code, name, current_balance")
+      .eq("organization_id", orgId)
       .eq("is_active", true)
       .order("code"),
   ]);
@@ -98,9 +125,10 @@ export default async function FinanceTransactionsPage({
         "id, transaction_code, type, account_id, destination_account_id, category, amount, transaction_date, counterparty_name, description, attachment_name, attachment_url, approval_status, created_at, account:finance_accounts!finance_transactions_account_id_fkey(name, code), dest:finance_accounts!finance_transactions_destination_account_id_fkey(name, code)",
         { count: "exact" }
       )
+      .eq("organization_id", orgId)
       .order("transaction_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .range(from, to);
+      .order("created_at", { ascending: false });
+    if (hasFullVisibility) fbQuery = fbQuery.range(from, to);
     fbQuery = applyFilters(fbQuery);
     const fb = await fbQuery;
     txData = (fb.data ?? []).map((r) => ({ ...r, is_censored: false }));
@@ -108,7 +136,34 @@ export default async function FinanceTransactionsPage({
     txCount = fb.count;
   }
 
-  const rows = (txError ? [] : txData ?? []).map((t) => {
+  type TxVisibilityFields = {
+    type?: string | null;
+    category?: string | null;
+    transaction_code?: string | null;
+    attachment_name?: string | null;
+    is_censored?: boolean | null;
+  };
+  const isHiddenForViewer = (t: TxVisibilityFields) => {
+    const isPayroll =
+      t.category?.toLowerCase() === "payroll" ||
+      t.transaction_code?.startsWith("PAY") ||
+      t.attachment_name?.startsWith("payroll_period:");
+    const isPriveOrSensitive =
+      t.type === "prive" ||
+      t.category?.toLowerCase() === "prive" ||
+      Boolean(t.is_censored) ||
+      Boolean(t.attachment_name?.startsWith("CENSORED:"));
+    return (isPayroll && !hasPayrollAccess) || (isPriveOrSensitive && !canViewSensitive);
+  };
+
+  const rawRows = txError ? [] : txData ?? [];
+  const visibleRows = hasFullVisibility
+    ? rawRows
+    : rawRows.filter((t) => !isHiddenForViewer(t));
+  const totalRows = hasFullVisibility ? txCount ?? rawRows.length : visibleRows.length;
+  const pagedRows = hasFullVisibility ? visibleRows : visibleRows.slice(from, to + 1);
+
+  const rows = pagedRows.map((t) => {
     const isPayroll =
       t.category?.toLowerCase() === "payroll" ||
       t.transaction_code?.startsWith("PAY") ||
@@ -155,14 +210,14 @@ export default async function FinanceTransactionsPage({
           status: filterStatus,
           dateFrom: filterDateFrom,
           dateTo: filterDateTo,
-          search: filterSearch,
+          search: filterSearchInput,
         }}
       />
       <div className="bg-card rounded-xl border border-border overflow-hidden">
         <PaginationBar
           page={page}
           pageSize={pageSize}
-          total={txCount ?? (txData?.length ?? 0)}
+          total={totalRows}
           basePath="/finance/transactions"
         />
       </div>

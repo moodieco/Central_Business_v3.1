@@ -191,9 +191,6 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const ctx = await getUserPlatformContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!ctx.permissions.includes("production.delivery_order.create")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
   const orgId = ctx.profile.organization_id;
   if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
 
@@ -203,12 +200,59 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Payload update Surat Jalan tidak valid" }, { status: 400 });
   }
 
+  const action = parsed.data.action;
+  if (action === "issue") {
+    if (!ctx.permissions.includes("production.delivery_order.create")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  } else if (!ctx.permissions.includes("production.dispatch.approve")) {
+    return NextResponse.json(
+      { error: "Forbidden: butuh permission production.dispatch.approve" },
+      { status: 403 }
+    );
+  }
+
   const admin = createAdminClient();
+  const { data: current } = await admin
+    .from("delivery_orders")
+    .select("*")
+    .eq("id", parsed.data.id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+
+  if (!current) {
+    return NextResponse.json({ error: "Surat Jalan tidak ditemukan" }, { status: 404 });
+  }
+
+  const currentStatus = String(current.status ?? "");
+  const currentVerification = String(current.verification_status ?? "");
+
+  if (action === "issue" || action === "verify" || action === "reject") {
+    if (
+      currentStatus === "CANCELLED" ||
+      currentVerification === "CANCELLED" ||
+      currentVerification === "REJECTED" ||
+      currentVerification === "VERIFIED"
+    ) {
+      return NextResponse.json(
+        { error: "Status Surat Jalan tidak mengizinkan aksi ini" },
+        { status: 409 }
+      );
+    }
+  } else if (action === "cancel") {
+    if (currentStatus === "CANCELLED" || currentVerification === "CANCELLED") {
+      return NextResponse.json({ error: "Surat Jalan sudah dibatalkan" }, { status: 409 });
+    }
+    if (currentVerification === "VERIFIED") {
+      return NextResponse.json({ error: "Surat Jalan yang sudah terverifikasi tidak dapat dibatalkan" }, { status: 409 });
+    }
+  }
+
   const nowIso = new Date().toISOString();
   let updates: Record<string, unknown>;
-  if (parsed.data.action === "issue") {
+  if (action === "issue") {
     updates = { status: "ISSUED", updated_at: nowIso };
-  } else if (parsed.data.action === "verify") {
+  } else if (action === "verify") {
     updates = {
       status: "ISSUED",
       verification_status: "VERIFIED",
@@ -217,7 +261,7 @@ export async function PATCH(request: Request) {
       verification_notes: parsed.data.verification_notes ?? null,
       updated_at: nowIso,
     };
-  } else if (parsed.data.action === "reject") {
+  } else if (action === "reject") {
     updates = {
       verification_status: "REJECTED",
       verified_by: ctx.profile.id,

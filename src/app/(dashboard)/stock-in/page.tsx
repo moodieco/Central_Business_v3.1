@@ -5,9 +5,21 @@ import type { WarehousePoRow } from "@/components/stock-in/WarehouseProductionRe
 
 export default async function StockInPage() {
   const ctx = await requireAppAccess("warehouse", "stock_in:create");
+  const orgId = ctx.profile.organization_id;
   const canViewHpp =
     ctx.accessibleApps.some((a) => a.key === "finance") &&
     (ctx.permissions.includes("hpp:manage") || ctx.permissions.includes("finance:read"));
+
+  if (!orgId) {
+    return (
+      <StockInModeWrapper
+        orders={[]}
+        variants={[]}
+        recentTransactions={[]}
+        canViewHpp={canViewHpp}
+      />
+    );
+  }
 
   const supabase = await createClient();
   const admin = createAdminClient();
@@ -21,6 +33,7 @@ export default async function StockInPage() {
         )
         .eq("is_active", true)
         .eq("products.is_active", true)
+        .eq("products.organization_id", orgId)
         .order("sku", { ascending: true }),
       supabase
         .from("stock_in_transactions")
@@ -38,11 +51,13 @@ export default async function StockInPage() {
           )
         `
         )
+        .eq("organization_id", orgId)
         .order("created_at", { ascending: false })
         .limit(20),
       admin
         .from("hpp_versions")
         .select("product_id, variant_id, unit_cost, effective_date, created_at")
+        .eq("organization_id", orgId)
         .in("approval_status", ["approved", "APPROVED"])
         .gt("unit_cost", 0)
         .order("effective_date", { ascending: false })
@@ -58,6 +73,7 @@ export default async function StockInPage() {
       production_order_items (*)
     `
       )
+      .eq("organization_id", orgId)
       .in("status", [
         "CUTTING_COMPLETED",
         "CMT_PENDING_VERIFY",
@@ -70,10 +86,14 @@ export default async function StockInPage() {
       ])
       .order("created_at", { ascending: false })
       .limit(80),
-    admin.from("production_vendors").select("id, name"),
+    admin
+      .from("production_vendors")
+      .select("id, name")
+      .eq("organization_id", orgId),
     admin
       .from("production_sewing_allocations")
-      .select("id, production_order_id, production_order_item_id, vendor_id, allocated_qty, good_received_qty, defect_qty, shortage_qty"),
+      .select("id, production_order_id, production_order_item_id, vendor_id, allocated_qty, good_received_qty, defect_qty, shortage_qty")
+      .eq("organization_id", orgId),
   ]);
 
   const vendorNameMap = new Map((vendorRows ?? []).map((v) => [v.id, v.name]));

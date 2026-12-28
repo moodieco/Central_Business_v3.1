@@ -4,15 +4,36 @@ import { ReceivablesPayablesManager } from "@/components/finance/ReceivablesPaya
 
 export default async function ReceivablesPage() {
   const ctx = await requireAppAccess("finance", "finance:read");
+  const orgId = ctx.profile.organization_id;
+  const canWrite = ctx.permissions.includes("finance:write");
+
+  if (!orgId) {
+    return (
+      <ReceivablesPayablesManager
+        mode="ar"
+        items={[]}
+        accounts={[]}
+        canWrite={canWrite}
+        migrationReady
+      />
+    );
+  }
+
   const admin = createAdminClient();
 
   const [arRes, accRes, profRes] = await Promise.all([
     admin
       .from("accounts_receivable")
       .select("*, ar_payments(*)")
+      .eq("organization_id", orgId)
       .order("due_date", { ascending: true }),
-    admin.from("finance_accounts").select("id, name, current_balance").eq("is_active", true).order("code"),
-    admin.from("profiles").select("id, full_name"),
+    admin
+      .from("finance_accounts")
+      .select("id, name, current_balance")
+      .eq("organization_id", orgId)
+      .eq("is_active", true)
+      .order("code"),
+    admin.from("profiles").select("id, full_name").eq("organization_id", orgId),
   ]);
 
   const profMap = new Map((profRes.data ?? []).map((p) => [p.id, p.full_name]));
@@ -36,7 +57,7 @@ export default async function ReceivablesPage() {
       mode="ar"
       items={items}
       accounts={accRes.error ? [] : accRes.data ?? []}
-      canWrite={ctx.permissions.includes("finance:write")}
+      canWrite={canWrite}
       migrationReady={!arRes.error}
     />
   );

@@ -81,6 +81,17 @@ export async function POST(request: Request) {
 
   const d = parsed.data;
   const admin = createAdminClient();
+  if (d.profile_id) {
+    const { data: linkedProfile } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("id", d.profile_id)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    if (!linkedProfile) {
+      return NextResponse.json({ error: "Profile tidak ditemukan pada organisasi Anda" }, { status: 400 });
+    }
+  }
   const { data: seqNo } = await admin.rpc("next_document_number", {
     p_org_id: orgId,
     p_doc_type: "EMPLOYEE",
@@ -164,6 +175,17 @@ export async function PATCH(request: Request) {
 
   const { id, ...updates } = parsed.data;
   const admin = createAdminClient();
+  if (updates.profile_id) {
+    const { data: linkedProfile } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("id", updates.profile_id)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    if (!linkedProfile) {
+      return NextResponse.json({ error: "Profile tidak ditemukan pada organisasi Anda" }, { status: 400 });
+    }
+  }
   const payload: Record<string, unknown> = {
     ...updates,
     email: updates.email === "" ? null : updates.email,

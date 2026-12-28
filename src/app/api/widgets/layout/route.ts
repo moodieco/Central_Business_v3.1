@@ -6,30 +6,32 @@ import { packLayout } from "@/lib/widgets/types";
 
 const layoutSchema = z.object({
   app_key: z.enum(["warehouse", "finance", "production", "payroll", "control"]),
-  layout: z.array(
-    z.object({
-      instanceId: z.string().min(1),
-      widgetId: z.string().min(1),
-      x: z.number().int().min(0).max(15),
-      y: z.number().int().min(0).max(200),
-      w: z.number().int().min(1).max(16),
-      h: z.number().int().min(1).max(8),
-      sizePreset: z.enum(["small", "medium", "large", "wide"]).optional(),
-      config: z
-        .object({
-          period: z.enum(["today", "7d", "30d", "90d", "all"]).optional(),
-          comparisonPeriod: z.enum(["none", "prev_period", "prev_month"]).optional(),
-          category: z.string().optional(),
-          warehouseId: z.string().optional(),
-          sku: z.string().optional(),
-          status: z.string().optional(),
-          chartType: z.enum(["bar", "line", "list"]).optional(),
-          displayMode: z.enum(["number", "percentage", "currency"]).optional(),
-          limit: z.number().int().min(1).max(50).optional(),
-        })
-        .optional(),
-    })
-  ),
+  layout: z
+    .array(
+      z.object({
+        instanceId: z.string().min(1),
+        widgetId: z.string().min(1),
+        x: z.number().int().min(0).max(15),
+        y: z.number().int().min(0).max(200),
+        w: z.number().int().min(1).max(16),
+        h: z.number().int().min(1).max(8),
+        sizePreset: z.enum(["small", "medium", "large", "wide"]).optional(),
+        config: z
+          .object({
+            period: z.enum(["today", "7d", "30d", "90d", "all"]).optional(),
+            comparisonPeriod: z.enum(["none", "prev_period", "prev_month"]).optional(),
+            category: z.string().optional(),
+            warehouseId: z.string().optional(),
+            sku: z.string().optional(),
+            status: z.string().optional(),
+            chartType: z.enum(["bar", "line", "list"]).optional(),
+            displayMode: z.enum(["number", "percentage", "currency"]).optional(),
+            limit: z.number().int().min(1).max(50).optional(),
+          })
+          .optional(),
+      })
+    )
+    .max(64),
 });
 
 export async function GET(request: Request) {

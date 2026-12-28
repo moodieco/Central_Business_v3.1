@@ -47,6 +47,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ products: [] });
+  }
+
   const { searchParams } = new URL(request.url);
   const archived = searchParams.get("archived") === "true";
 
@@ -63,6 +68,7 @@ export async function GET(request: Request) {
       )
     `
     )
+    .eq("organization_id", orgId)
     .eq("is_active", !archived)
     .order(archived ? "archived_at" : "created_at", { ascending: false });
 
@@ -81,6 +87,7 @@ export async function GET(request: Request) {
         )
       `
       )
+      .eq("organization_id", orgId)
       .eq("is_active", !archived)
       .order("created_at", { ascending: false });
     return NextResponse.json({ products: fallback.data ?? [] });
@@ -102,6 +109,9 @@ export async function POST(request: Request) {
     );
   }
   const profile = auth.profile;
+  if (!profile.organization_id) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
 
   const body = await request.json().catch(() => null);
   const parsed = createProductSchema.safeParse(body);
@@ -217,6 +227,11 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Payload tidak valid" }, { status: 400 });
   }
 
+  const orgId = auth.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const { id, action } = parsed.data;
   const admin = createAdminClient();
   const isArchiving = action === "archive";
@@ -231,6 +246,7 @@ export async function PATCH(request: Request) {
     .from("products")
     .update(updatePayload)
     .eq("id", id)
+    .eq("organization_id", orgId)
     .select("id, product_code, name, is_active")
     .single();
 
@@ -240,6 +256,7 @@ export async function PATCH(request: Request) {
       .from("products")
       .update({ is_active: !isArchiving })
       .eq("id", id)
+      .eq("organization_id", orgId)
       .select("id, product_code, name, is_active")
       .single();
     updated = fallback.data;
@@ -281,12 +298,18 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Product ID wajib diisi" }, { status: 400 });
   }
 
+  const orgId = auth.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+  }
+
   const admin = createAdminClient();
 
   const { data: product } = await admin
     .from("products")
     .select("id, product_code, name, is_active, product_variants ( id )")
     .eq("id", id)
+    .eq("organization_id", orgId)
     .single();
 
   if (!product) {

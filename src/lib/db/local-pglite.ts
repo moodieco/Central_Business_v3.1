@@ -1,9 +1,19 @@
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
-import type { Pool } from "pg";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
+
+export interface DbQueryResult<T = Record<string, unknown>> {
+  rows: T[];
+  rowCount: number;
+  fields: unknown[];
+}
+
+export interface DbPool {
+  query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<DbQueryResult<T>>;
+}
 
 const PG_PARSERS = {
   20: (val: string) => Number(val), // INT8 / BIGINT
@@ -20,23 +30,9 @@ declare global {
   var __cbosPgliteInitPromise: Promise<PGlite> | undefined;
 }
 
-export function isLocalDatabaseMode(): boolean {
-  if (process.env.USE_LOCAL_DB === "false" && process.env.DATABASE_URL?.trim()) {
-    return false;
-  }
-  return true;
-}
-
 export function getLocalDbDir(): string {
   if (process.env.LOCAL_DB_DIR?.trim()) {
     return path.resolve(process.cwd(), process.env.LOCAL_DB_DIR.trim());
-  }
-  const url = process.env.DATABASE_URL?.trim();
-  if (url && url.startsWith("pglite://")) {
-    const customPath = url.slice("pglite://".length).trim();
-    if (customPath) {
-      return path.resolve(process.cwd(), customPath);
-    }
   }
   return path.join(process.cwd(), ".data", "pgdata");
 }
@@ -74,7 +70,7 @@ async function bootstrapSchema(db: PGlite): Promise<void> {
     );
   `);
 
-  const migDir = path.join(process.cwd(), "supabase", "migrations");
+  const migDir = path.join(process.cwd(), "db", "migrations");
   if (!fs.existsSync(migDir)) return;
 
   const files = fs
@@ -119,8 +115,17 @@ async function ensureDefaultOrgAndOwner(db: PGlite): Promise<void> {
   if (userCount > 0) return;
 
   const email = (process.env.LOCAL_OWNER_EMAIL || "owner@local.cbos").trim();
-  const password = process.env.LOCAL_OWNER_PASSWORD || "owner123";
+  // Never fall back to a hardcoded password. If LOCAL_OWNER_PASSWORD is unset,
+  // generate a random one and print it once for the operator.
+  const configuredPassword = (process.env.LOCAL_OWNER_PASSWORD || "").trim();
+  const password =
+    configuredPassword || crypto.randomBytes(18).toString("base64url");
   const fullName = process.env.LOCAL_OWNER_NAME || "Owner";
+  if (!configuredPassword) {
+    console.info(
+      `[Local DB] LOCAL_OWNER_PASSWORD unset — generated one-time owner password for ${email}: ${password}`
+    );
+  }
 
   const created = await db.query<{ id: string }>(
     `SELECT id FROM auth.create_standalone_user($1, $2, $3::jsonb)`,
@@ -193,33 +198,16 @@ export function getLocalPglite(): Promise<PGlite> {
   return globalThis.__cbosPgliteInitPromise;
 }
 
-export function createLocalPoolAdapter(): Pool {
-  const runQuery = async (text: string, params?: unknown[]) => {
+export function createLocalPoolAdapter(): DbPool {
+  const runQuery = async <T = Record<string, unknown>>(text: string, params?: unknown[]) => {
     const db = await getLocalPglite();
-    const res = await db.query(text, params);
+    const res = await db.query<T>(text, params);
     return {
       rows: res.rows,
       rowCount: res.affectedRows ?? res.rows.length,
-      command: "",
-      oid: 0,
       fields: res.fields ?? [],
     };
   };
 
-  return {
-    query: runQuery,
-    connect: async () => ({
-      query: runQuery,
-      release: () => {},
-    }),
-    end: async () => {
-      if (globalThis.__cbosPgliteInstance) {
-        const inst = globalThis.__cbosPgliteInstance;
-        globalThis.__cbosPgliteInstance = undefined;
-        globalThis.__cbosPgliteInitPromise = undefined;
-        await inst.close();
-      }
-    },
-    on: () => undefined,
-  } as unknown as Pool;
+  return { query: runQuery };
 }

@@ -28,23 +28,36 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ accounts: [], reconciliations: [] });
+
   const admin = createAdminClient();
-  const [accountsRes, reconRes] = await Promise.all([
-    admin.from("finance_accounts").select("*").order("code"),
-    admin
-      .from("bank_reconciliations")
-      .select("*, finance_accounts ( name, code )")
-      .order("created_at", { ascending: false })
-      .limit(30),
-  ]);
+  const accountsRes = await admin
+    .from("finance_accounts")
+    .select("*")
+    .eq("organization_id", orgId)
+    .order("code");
 
   if (accountsRes.error) {
     return NextResponse.json({ error: accountsRes.error.message }, { status: 500 });
   }
 
+  // bank_reconciliations has no organization_id column: scope via org-owned accounts
+  const accountIds = (accountsRes.data ?? []).map((a) => a.id);
+  let reconciliations: unknown[] = [];
+  if (accountIds.length > 0) {
+    const reconRes = await admin
+      .from("bank_reconciliations")
+      .select("*, finance_accounts ( name, code )")
+      .in("account_id", accountIds)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    reconciliations = reconRes.error ? [] : reconRes.data ?? [];
+  }
+
   return NextResponse.json({
     accounts: accountsRes.data ?? [],
-    reconciliations: reconRes.error ? [] : reconRes.data ?? [],
+    reconciliations,
   });
 }
 
@@ -60,6 +73,8 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Data akun tidak valid" }, { status: 400 });
   }
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
 
   const admin = createAdminClient();
   const prefix =
@@ -76,6 +91,7 @@ export async function POST(request: Request) {
   const { data, error } = await admin
     .from("finance_accounts")
     .insert({
+      organization_id: orgId,
       code: finalCode,
       name: parsed.data.name,
       account_type: parsed.data.account_type,
@@ -121,10 +137,14 @@ export async function PATCH(request: Request) {
   }
 
   const admin = createAdminClient();
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) return NextResponse.json({ error: "Organization tidak ditemukan" }, { status: 400 });
+
   const { data: acc, error: accErr } = await admin
     .from("finance_accounts")
     .select("id, current_balance, name, account_type")
     .eq("id", parsed.data.account_id)
+    .eq("organization_id", orgId)
     .single();
 
   if (accErr || !acc) {
@@ -144,7 +164,8 @@ export async function PATCH(request: Request) {
         current_balance: newBal,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", acc.id);
+      .eq("id", acc.id)
+      .eq("organization_id", orgId);
     if (balErr) {
       return NextResponse.json({ error: balErr.message }, { status: 500 });
     }
@@ -172,7 +193,7 @@ export async function PATCH(request: Request) {
   if (Math.abs(diff) >= 0.01) {
     await recordLinkedFinanceTransaction({
       admin,
-      organizationId: ctx.profile.organization_id,
+      organizationId: orgId,
       transactionCode: `REC-${Date.now().toString().slice(-7)}`,
       idempotencyKey: `recon-${data.id}`,
       type: "reconciliation",

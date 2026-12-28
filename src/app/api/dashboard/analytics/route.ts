@@ -116,13 +116,40 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Format tanggal tidak valid" }, { status: 400 });
   }
 
+  const orgId = ctx.profile.organization_id;
+  if (!orgId) {
+    return NextResponse.json({
+      totals: {
+        stockIn: 0,
+        stockOut: 0,
+        adjustmentNet: 0,
+        net: 0,
+        totalMovements: 0,
+      },
+      series: [],
+      topSkus: [],
+      stockHealth: { ready: 0, low: 0, out: 0, totalActiveSkus: 0 },
+      categories: [],
+      filterOptions: [],
+      outboundAnalytics: { series: [], products: [] },
+    });
+  }
+
   const supabase = createAdminClient();
+
+  // product_variants has no organization_id; scope via parent products.
+  const { data: orgProducts } = await supabase
+    .from("products")
+    .select("id")
+    .eq("organization_id", orgId);
+  const orgProductIds = (orgProducts ?? []).map((prod: { id: string }) => prod.id);
 
   let movQuery = supabase
     .from("stock_movements")
     .select(
       "id, type, quantity_delta, created_at, product_variants ( sku, products ( id, product_code, name, category ) )"
     )
+    .eq("organization_id", orgId)
     .gte("created_at", startDate.toISOString())
     .lte("created_at", endDate.toISOString())
     .order("created_at", { ascending: true });
@@ -134,13 +161,16 @@ export async function GET(request: Request) {
   const [{ data: movements, error: movError }, { data: variantsData }] =
     await Promise.all([
       movQuery,
-      supabase
-        .from("product_variants")
-        .select(
-          "sku, color, size, min_stock_threshold, is_active, products!inner ( id, product_code, name, category, is_active ), inventory_balances ( available_qty )"
-        )
-        .eq("is_active", true)
-        .eq("products.is_active", true),
+      orgProductIds.length > 0
+        ? supabase
+            .from("product_variants")
+            .select(
+              "sku, color, size, min_stock_threshold, is_active, products!inner ( id, product_code, name, category, is_active ), inventory_balances ( available_qty )"
+            )
+            .in("product_id", orgProductIds)
+            .eq("is_active", true)
+            .eq("products.is_active", true)
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
   if (movError) {
