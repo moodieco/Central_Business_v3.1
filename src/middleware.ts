@@ -1,6 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/jwt";
 
+function buildRedirectUrl(request: NextRequest, pathname: string): URL {
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+
+  if (host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
+    const proto = forwardedProto || "https";
+    return new URL(pathname, `${proto}://${host}`);
+  }
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (siteUrl) {
+    return new URL(pathname, siteUrl);
+  }
+
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  return url;
+}
+
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isAuthPage = pathname.startsWith("/login");
@@ -20,15 +40,11 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(buildRedirectUrl(request, "/login"));
   }
 
   if (session && isAuthPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/apps";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(buildRedirectUrl(request, "/apps"));
   }
 
   return NextResponse.next();
